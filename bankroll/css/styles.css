@@ -141,7 +141,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 /* Discard's badge: the hand's cost multiplier after the next card, in the box's own type */
 .cost-tag{display:inline-flex;align-items:baseline;gap:3px;margin-left:7px;padding:1px 7px 2px;border-radius:999px;vertical-align:1px;
   background:rgba(255,110,85,.16);color:#ffb4a6;font:700 10.5px/1.3 var(--f-ui);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
-.cost-tag b{font:400 13px/1 var(--f-display);letter-spacing:0;text-transform:none;color:#ff8a70}
+.cost-tag b{font:800 12.5px/1 var(--f-ui);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;color:#ff9a85}
 html.light .cost-tag{background:rgba(194,65,45,.1);color:#a2321f} html.light .cost-tag b{color:#a2321f}
 html.light .stat.bd{background:linear-gradient(90deg,transparent 45%,#ffe2da),var(--panel);border-color:rgba(194,65,45,.4)}
 html.light .stat.bd.zero{background:var(--panel);border-color:var(--line)}
