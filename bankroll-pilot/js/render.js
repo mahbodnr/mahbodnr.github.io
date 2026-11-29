@@ -722,7 +722,7 @@ function helpHTML(){
     <h3>A hand</h3>
     <ul>
       <li>5 cards: 3 up, 2 down. <b>Throw away</b> is free before you bet.</li>
-      <li>Bet and <b>Deal</b>. A hand's cost starts at <b>×1</b> the bet on level 1, ×1.5 on level 2, and so on up to ×5. Each card dealt into a full hand adds card debt: ½ a bet, then ×1.5 each card (½, ¾, 1⅛ … bets). Coins are rounded up.</li>
+      <li>Bet and <b>Deal</b>. A hand's cost starts at <b>×1</b> the bet on level 1, ×1.5 on level 2, and 0.5 more each level after. Each card dealt into a full hand adds card debt: ½ a bet, then ×1.5 each card (½, ¾, 1⅛ … bets). Coins are rounded up.</li>
       <li>Tap or drag a hand card to swap it with the center card (free). <b>Discard</b> deals the next one.</li>
       <li><b>Cash out</b>: bet × multiplier − debt. Below zero ends the run.</li>
     </ul>
