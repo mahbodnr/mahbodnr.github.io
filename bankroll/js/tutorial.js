@@ -88,7 +88,7 @@ const INTRO = [
     text:() => `Bet ${coin}<b>${INTRO_BET[1]}</b>. Deal flips your hidden cards and deals a card to the center.` },
   { target:'#hand', title:'Two pairs', delay:true,
     text:() => `Your hidden cards were ${cn('7C')} and ${cn('KD')}: two pairs, ${X(2)} × ${X(2)} = <b>${X(4)}</b>.` },
-  { target:'#st-debt', title:'Cost', text:() => `This hand has cost <b>${fmt(handCost())}</b>: your bet (${S.bet}) plus ${fmt(S.debt)} debt. Cash out pays bet × multiplier, so the hand makes money when its multiplier beats ${X(debtMult(handCost(), S.bet))}.` },
+  { target:'#st-debt', title:'Cost', text:() => `This hand has cost <b>${fmt(handCost())}</b>: your bet (${S.bet}) plus ${fmt(S.debt)} debt. Cash out pays bet × multiplier, so the hand makes money when its multiplier beats ${X(multTxt(costMultNow()))}.` },
   { target:'#pit .stage', ok:['[data-act="discard"]'], hl:['[data-act="discard"]'], title:'Discard', until:() => centre('KC'),
     text:() => `${cn('9C')} doesn't help. <b>Discard</b> it to deal the next card. Each new card raises the card debt ×1.5, so this one adds <b>${fmt(nextCardCost())}</b>.` },
   { target:ic('2D'), ok:[ic('2D')], hl:['#pit .stage'], title:'Swap', until:() => inHand('KC'), delay:true,

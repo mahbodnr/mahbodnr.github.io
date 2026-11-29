@@ -107,7 +107,17 @@ function sortedHand(){
 // taken so far: the bet, the debt, and any power-ups and upkeep bought with coins. Cash out pays bet × the hand's
 // multiplier, so the hand makes money when its multiplier beats the cost's. While the bet is being chosen the box is a
 // dashed preview of what dealing would cost (the bet, plus half a bet to deal and one bet for the first card).
-const debtMult = (cost, bet) => { const m = bet > 0 ? cost / bet : 0; return !isFinite(m) ? '∞' : m >= 10 ? fmtFit(Math.round(m)) : String(+m.toPrecision(2)); };
+// The cost's multiplier, by the rule, not from the rounded coins: 1 (the bet) + ½ (to deal) + the card debt in bets (1 for
+// the first card, then ×1.5 for each card after: 1.5, 2.25, 3.375 …) + anything spent on power-ups, over the bet. The
+// coins are rounded up (a bet of 1 costs 3, not 2.5); the multiplier stays exact (×2.5).
+function costMultOf(cards, extra, bet){
+  if (!(bet > 0)) return 0;
+  return 1.5 + (cards > 0 ? Math.pow(1.5, cards - 1) : 0) + Math.max(0, extra) / bet;
+}
+const multTxt = m => !isFinite(m) ? '∞' : m >= 1e4 ? fmtFit(Math.round(m))
+  : String(+m.toFixed(m < 10 ? 3 : m < 100 ? 2 : m < 1000 ? 1 : 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+// the hand now: its card charges, and what went on power-ups and upkeep (the cost beyond the bet and the debt)
+const costMultNow = () => costMultOf((S.cardSteps || []).length, handCost() - S.bet - S.debt, S.bet);
 const multCls = v => { const n = String(v).length; return n >= 9 ? 'm4' : n >= 7 ? 'm3' : n >= 5 ? 'm2' : n >= 4 ? 'm1' : ''; };
 // what this hand has cost so far (0 once it's cashed out)
 function handCost(){
@@ -119,7 +129,7 @@ function betStats(){
   const b = pending ? Math.max(1, Math.min(S.betInput, S.coins)) : S.bet;
   const debt = pending ? Math.ceil(b / 2) + b : S.debt;                 // (choosing: half a bet to deal + one bet for the first card)
   const cost = pending ? b + debt : handCost();
-  const m = debtMult(cost, b), cTxt = fmtFit(cost);
+  const m = cost ? multTxt(pending ? costMultOf(1, 0, b) : costMultNow()) : '0', cTxt = fmtFit(cost);
   const tip = pending ? `Dealing costs ${fmt(cost)}: the bet ${fmt(b)}, plus ${fmt(debt)} debt (half the bet to deal, and the bet for the first card)`
     : cost ? `This hand has cost ${fmt(cost)}: the bet ${fmt(S.bet)} and ${fmt(S.debt)} debt${cost > S.bet + S.debt ? `, and ${fmt(cost - S.bet - S.debt)} on power-ups` : ''}. It makes money if it pays more: a multiplier over ×${m}.` : '';
   return `<div class="stat bd ${pending ? 'pending' : ''} ${cost ? '' : 'zero'}" title="${tip}">
@@ -371,11 +381,12 @@ function renderDock(){
       // what Discard does: the next card's debt and upkeep, or that no card can come (upkeep can't be paid / deck empty)
       // what Discard adds to the debt, step by step as flow.js charges it: this card if it isn't paid for yet, then the next
       // card if it's dealt into a full hand (each card's charge is the card debt so far ×1.5)
-      let cd = cardDebtNow(); const step = () => { const inc = cd > 0 ? Math.max(1, Math.round(cd * 1.5) - cd) : S.bet; cd += inc; return inc; };
+      let cd = cardDebtNow(), n = 0; const step = () => { const inc = cd > 0 ? Math.max(1, Math.round(cd * 1.5) - cd) : S.bet; cd += inc; n++; return inc; };
       const charge = (!S.pendingCharged ? step() : 0) + (more && full ? step() : 0), after = handCost() + charge + (more && up ? up : 0);
+      const afterMult = costMultOf((S.cardSteps || []).length + n, handCost() - S.bet - S.debt + (more && up ? up : 0), S.bet);
       const discCost = [charge ? `+${fmtFit(charge)} debt` : '', more && up ? `upkeep ${fmtFit(up)}` : '',
         !more && S.deck.length && S.coins < up ? `no next card: upkeep ${fmtFit(up)}` : '', !more && !S.deck.length ? 'deck empty' : ''].filter(Boolean).join(' · ');
-      const costTag = charge || (more && up) ? `<span class="cost-tag" title="The hand's cost after this card: ${fmt(after)}">cost <b>×${debtMult(after, S.bet)}</b></span>` : '';
+      const costTag = charge || (more && up) ? `<span class="cost-tag" title="The hand's cost after this card: ${fmt(after)}">cost <b>×${multTxt(afterMult)}</b></span>` : '';
       let btns = '';
       btns += `<button class="btn warn grow" data-act="discard">${ico('discard')}${bl('Discard', discCost + costTag)}${kbd('D')}</button>`;
       if (P){
