@@ -574,8 +574,7 @@ function handBody(r){
   const boosts = [r.ev.boost ? `Ace boost +${r.ev.boost}` : '', r.ev.twoTone ? 'Two-tone' : ''].filter(Boolean).join(' · ');
   const lines = [
     { k:'Payout', v: r.payout, show:true },
-    { k:'Bet', v: L.bet ?? -r.bet, show:true },
-    { k:'Debt', v: L.debt ?? -r.debt, show: !!r.debt },
+    { k:'Debt', v: (L.debt ?? -r.debt) + (L.bet ?? -r.bet), show:true },   // (the bet counts as part of the debt)
     { k:'Upkeep', v: L.upkeep || 0 },
     { k:'Power-ups', v: L['power-up'] || 0 },
     { k:'10-swap', v: L['10 swap'] || 0 },
