@@ -149,9 +149,9 @@ function coinChange(d, label, cat){
    Each card's charge is remembered (S.cardSteps), so refunding a card returns exactly what it added. */
 const cardDebtNow = () => (S.cardSteps || []).reduce((a, b) => a + b, 0);
 /* Pilot rules: a hand's cost, in bets, once k cards have been dealt into it: (start − 1) + 1.5^(k−1), where the start is
-   ×1 at level 1 and 0.5 more each level, with no cap. The debt is that cost minus the bet (already paid),
+   ×1 at level 1, ×2 at level 2, then 0.5 more each level (×2.5, ×3, ×3.5 …), with no cap. The debt is that cost minus the bet (already paid),
    rounded up to whole coins, and each card adds the difference: the multiplier is exact, the coins are rounded up. */
-const startMult = () => 1 + 0.5 * (lvl() - 1);
+const startMult = () => lvl() <= 1 ? 1 : 1 + 0.5 * lvl();
 const debtAt = (k, bet) => Math.max(0, Math.ceil(((startMult() - 1) + (k > 0 ? Math.pow(1.5, k - 1) : 0)) * bet - 1e-9) - bet);
 const nextCardCost = () => { const k = (S.cardSteps || []).length; return debtAt(k + 1, S.bet) - debtAt(k, S.bet); };
 function chargeCard(){ const inc = nextCardCost(); (S.cardSteps = S.cardSteps || []).push(inc); S.debt += inc; S.stats.discards++; return inc; }
