@@ -112,7 +112,7 @@ function sortedHand(){
 // coins are rounded up (a bet of 1 costs 3, not 2.5); the multiplier stays exact (×2.5).
 function costMultOf(cards, extra, bet){
   if (!(bet > 0)) return 0;
-  return (startMult() - 1) + (cards > 0 ? Math.pow(1.5, cards - 1) : 0) + Math.max(0, extra) / bet;
+  return (startMult() - 1) + fibAt(cards) + Math.max(0, extra) / bet;
 }
 const multTxt = m => !isFinite(m) ? '∞' : m >= 1e4 ? fmtFit(Math.round(m))
   : String(+m.toFixed(m < 10 ? 3 : m < 100 ? 2 : m < 1000 ? 1 : 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -722,7 +722,7 @@ function helpHTML(){
     <h3>A hand</h3>
     <ul>
       <li>5 cards: 3 up, 2 down. <b>Throw away</b> is free before you bet.</li>
-      <li>Bet and <b>Deal</b>. A hand's cost starts at <b>×1</b> the bet on level 1, ×2 on level 2, then 0.5 more each level (×2.5, ×3, ×3.5 …). Each card dealt into a full hand adds card debt: ½ a bet, then ×1.5 each card (½, ¾, 1⅛ … bets). Coins are rounded up.</li>
+      <li>Bet and <b>Deal</b>. A hand's cost follows Fibonacci: ×1, ×2, ×3, ×5, ×8, ×13 … the bet, one step per card dealt into a full hand. Each level adds ×0.5 to every step (level 2: ×1.5, ×2.5, ×3.5, ×5.5 …). Coins are rounded up.</li>
       <li>Tap or drag a hand card to swap it with the center card (free). <b>Discard</b> deals the next one.</li>
       <li><b>Cash out</b>: bet × multiplier − debt. Below zero ends the run.</li>
     </ul>
