@@ -132,27 +132,17 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
   letter-spacing:-.01em;white-space:nowrap;text-shadow:0 0 18px rgba(255,110,85,.45),0 2px 0 rgba(0,0,0,.35);transform-origin:50% 70%}
 .bd-mult.m1{--mk:.8} .bd-mult.m2{--mk:.66} .bd-mult.m3{--mk:.54} .bd-mult.m4{--mk:.46}
 .stat.bd.zero .bd-mult{color:var(--muted);text-shadow:none;opacity:.7}
-.bd-win{position:relative;display:inline-block}
-.bd-mult.roll .bd-win{clip-path:inset(-2px -40px -1px -40px)}   /* only while it rolls */
-.bd-win b{display:block;font-weight:inherit;line-height:1.1}
-.bd-old{position:absolute;right:0;top:0}
-.bd-mult.roll{animation:bdPulse .6s ease}
-.bd-mult.roll.up .bd-new{animation:bdInUp .42s cubic-bezier(.2,.8,.3,1.2) both}
-.bd-mult.roll.up .bd-old{animation:bdOutUp .42s ease both}
-.bd-mult.roll.down .bd-new{animation:bdInDown .42s cubic-bezier(.2,.8,.3,1.2) both}
-.bd-mult.roll.down .bd-old{animation:bdOutDown .42s ease both}
-@keyframes bdInUp{from{transform:translateY(100%);opacity:0}to{transform:none;opacity:1}}
-@keyframes bdOutUp{from{transform:none;opacity:1}to{transform:translateY(-100%);opacity:0}}
-@keyframes bdInDown{from{transform:translateY(-100%);opacity:0}to{transform:none;opacity:1}}
-@keyframes bdOutDown{from{transform:none;opacity:1}to{transform:translateY(100%);opacity:0}}
-@keyframes bdPulse{35%{transform:scale(1.16);text-shadow:0 0 22px rgba(255,110,85,.95),0 2px 0 rgba(0,0,0,.35)}}
 /* choosing the bet: the whole box is the preview */
 .stat.bd.pending{border:1.5px dashed rgba(255,143,122,.7);
   background:repeating-linear-gradient(135deg,rgba(255,110,85,.1) 0 6px,transparent 6px 12px),var(--panel)}
-.stat.bd.pending .v, .stat.bd.pending .bd-mult{animation:pendBreathe 2.2s ease-in-out infinite}
+.stat.bd.pending .v{animation:none;opacity:.85}   /* the preview holds still: no breathing */
+.stat.bd.pending .bd-mult{opacity:.85}
 .stat.bd.pending .bd-cell.debt .v{text-shadow:none}
-.dm-next{font-weight:800;opacity:.85;white-space:nowrap}
-@media (prefers-reduced-motion: reduce){ .bd-mult.roll, .bd-mult.roll .bd-new, .bd-mult.roll .bd-old, .stat.bd.pending .v, .stat.bd.pending .bd-mult{animation:none} }
+/* Discard's badge: the hand's cost multiplier after the next card, in the box's own type */
+.cost-tag{display:inline-flex;align-items:baseline;gap:3px;margin-left:7px;padding:1px 7px 2px;border-radius:999px;vertical-align:1px;
+  background:rgba(255,110,85,.16);color:#ffb4a6;font:700 10.5px/1.3 var(--f-ui);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.cost-tag b{font:400 13px/1 var(--f-display);letter-spacing:0;text-transform:none;color:#ff8a70}
+html.light .cost-tag{background:rgba(194,65,45,.1);color:#a2321f} html.light .cost-tag b{color:#a2321f}
 html.light .stat.bd{background:linear-gradient(90deg,transparent 45%,#ffe2da),var(--panel);border-color:rgba(194,65,45,.4)}
 html.light .stat.bd.zero{background:var(--panel);border-color:var(--line)}
 html.light .bd-cell.debt .v{text-shadow:none}
