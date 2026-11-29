@@ -103,17 +103,32 @@ function sortedHand(){
   return h.filter(c => !down(c)).concat(h.filter(down));
 }
 
-// Bet and Debt boxes. While the bet is being chosen they follow the slider live, drawn as a dashed preview:
-// the bet that would be placed and the debt dealing would add (half the bet rounded up, plus the bet for the
-// first card dealt), nothing charged yet.
+// Bet and Debt in one box, as the sum it is: Bet 10 × 2.8 = Debt 28. The multiplier is the debt divided by the bet (so
+// it always matches the numbers shown) and it rolls to its new value whenever the debt changes. While the bet is being
+// chosen the box is a dashed preview that follows the slider: the bet that would be placed and the debt dealing would
+// add (half the bet rounded up, plus the bet for the first card dealt), nothing charged yet.
+const debtMult = (debt, bet) => { const m = bet > 0 ? debt / bet : 0; return !isFinite(m) ? '∞' : m >= 10 ? fmtFit(Math.round(m)) : String(+m.toPrecision(2)); };
+const multCls = v => { const n = String(v).length; return n >= 9 ? 'm4' : n >= 7 ? 'm3' : n >= 5 ? 'm2' : n >= 4 ? 'm1' : ''; };
+function multRoll(val){
+  const d = ui.dm || (ui.dm = { val, prev:null, at:0, up:true });
+  if (d.val !== val){ d.prev = d.val; d.up = parseFloat(String(d.prev).replace(/,/g, '')) < parseFloat(String(val).replace(/,/g, '')); d.val = val; d.at = Date.now(); }
+  const moving = d.prev !== null && Date.now() - d.at < dur(650) && !reduceMotion();   // only while it rolls: later renders draw it still
+  return { cls: moving ? (d.up ? 'roll up' : 'roll down') : '',
+    html: `<span class="bd-win"><b class="bd-new">${val}</b>${moving ? `<b class="bd-old" aria-hidden="true">${d.prev}</b>` : ''}</span>` };
+}
 function betStats(){
-  if (S.phase === 'bet'){
-    const b = Math.max(1, Math.min(S.betInput, S.coins)), add = Math.ceil(b / 2) + b, d = S.debt + add;   // half a bet to deal + one bet for the first card
-    return `<div class="stat pending" id="st-bet" title="Bet ${fmt(b)} if you deal now"><div class="k">Bet</div><div class="v ${fitCls(fmtFit(b))}">${fmtFit(b)}</div></div>
-    <div class="stat debt pending" id="st-debt" title="Dealing adds ${fmt(add)} debt: half the bet to deal, plus the bet for the first card. Change the bet to change it."><div class="k">Debt</div><div class="v ${fitCls(fmtFit(d) + '+')}">+${fmtFit(d)}</div></div>`;
-  }
-  return `<div class="stat" id="st-bet" title="Bet ${fmt(S.bet)}"><div class="k">Bet</div><div class="v ${fitCls(fmtFit(S.bet))}">${S.bet ? fmtFit(S.bet) : '—'}</div></div>
-    <div class="stat debt ${S.debt ? '' : 'zero'}" id="st-debt" title="Debt ${fmt(S.debt)}"><div class="k">Debt</div><div class="v ${fitCls(fmtFit(S.debt))}">${fmtFit(S.debt)}</div></div>`;
+  const pending = S.phase === 'bet';
+  const b = pending ? Math.max(1, Math.min(S.betInput, S.coins)) : S.bet;
+  const add = pending ? Math.ceil(b / 2) + b : 0, d = S.debt + add;   // (choosing: half a bet to deal + one bet for the first card)
+  const m = debtMult(d, b), r = multRoll(m), dTxt = (pending ? '+' : '') + fmtFit(d);
+  const tip = pending ? `Dealing adds ${fmt(add)} debt: half the bet to deal, plus the bet for the first card` : `Debt ${fmt(S.debt)} = ${m} × your bet`;
+  return `<div class="stat bd ${pending ? 'pending' : ''} ${d ? '' : 'zero'}" title="${tip}">
+    <div class="bd-cell ${pending ? 'pending' : ''}" id="st-bet"><div class="k">Bet</div><div class="v ${fitCls(fmtFit(b))}">${b ? fmtFit(b) : '—'}</div></div>
+    <div class="bd-op">×</div>
+    <div class="bd-mult ${multCls(m)} ${r.cls}" id="st-mult" aria-label="debt is ${m} times the bet">${r.html}</div>
+    <div class="bd-op">=</div>
+    <div class="bd-cell debt ${pending ? 'pending' : ''}" id="st-debt"><div class="k">Debt</div><div class="v ${fitCls(dTxt)}">${dTxt}</div></div>
+  </div>`;
 }
 function renderLedger(){
   const ev = S.phase === 'bet' ? null : evaluate(S.hand, S.powerups);
@@ -354,7 +369,7 @@ function renderDock(){
       const c = S.pending, full = S.hand.length >= cap, dealt = offerIsDealt(), P = dealt ? POWER[c.rank] : null;
       const more = canDraw(), up = upkeep();
       // what Discard does: the next card's debt and upkeep, or that no card can come (upkeep can't be paid / deck empty)
-      const discCost = [(!S.pendingCharged || (more && full)) ? `+${fmtFit(nextCardCost())} debt` : '', more && up ? `upkeep ${fmtFit(up)}` : '',
+      const discCost = [(!S.pendingCharged || (more && full)) ? `+${fmtFit(nextCardCost())} debt <span class="dm-next">→ ×${debtMult(S.debt + nextCardCost(), S.bet)}</span>` : '', more && up ? `upkeep ${fmtFit(up)}` : '',
         !more && S.deck.length && S.coins < up ? `no next card: upkeep ${fmtFit(up)}` : '', !more && !S.deck.length ? 'deck empty' : ''].filter(Boolean).join(' · ');
       let btns = '';
       btns += `<button class="btn warn grow" data-act="discard">${ico('discard')}${bl('Discard', discCost)}${kbd('D')}</button>`;

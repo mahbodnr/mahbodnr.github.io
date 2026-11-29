@@ -105,6 +105,58 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 @media (prefers-reduced-motion: reduce){.stat.pending .v{animation:none}}
 @keyframes hit{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-2px)}80%{transform:translateX(1px)}}
 .stat.bump .v{animation:bump .45s ease}
+/* Bet × multiplier = Debt, one box over two columns (render.js: betStats); the debt end is tinted red */
+/* five parts with an equal-sharing gap either side of each sign, so × sits halfway between the bet and the multiplier
+   and = halfway between the multiplier and the debt */
+.stat.bd{grid-column:span 2;display:grid;grid-template-columns:minmax(0,auto) minmax(4px,1fr) auto minmax(4px,1fr) auto minmax(4px,1fr) auto minmax(4px,1fr) minmax(0,auto);
+  align-items:end;column-gap:0;
+  padding-right:0;overflow:hidden;
+  background:linear-gradient(90deg,transparent 45%,rgba(150,32,20,.55)),linear-gradient(180deg,rgba(255,255,255,.035),transparent 60%),var(--panel);
+  border-color:rgba(255,143,122,.45)}
+.stat.bd.zero{background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 60%),var(--panel);border-color:var(--line)}
+.bd-cell{min-width:0;position:relative;padding-top:calc(9.5px * 1.3)}
+.bd-cell > .k{position:absolute;top:0;left:0;overflow:visible}   /* the label rides above: the spacing goes by the numbers */
+.bd-cell.debt > .k{left:auto;right:10px}
+.bd-cell.hit{animation:hit .5s ease} .bd-cell.bump .v{animation:bump .45s ease}
+.bd-cell.debt{padding-right:10px;text-align:right}
+.bd-cell.debt .v{justify-content:flex-end;color:var(--debt);font-weight:900;text-shadow:0 0 14px rgba(255,110,85,.35)}
+.bd-cell.debt .k{color:#ffb4a6}
+.stat.bd.zero .bd-cell.debt .v{color:var(--text);text-shadow:none}
+.stat.bd.zero .bd-cell.debt .k{color:var(--muted)}
+/* × and =: on the numbers' line, like a written sum */
+#st-bet{grid-column:1} .bd-op{grid-column:3} #st-mult{grid-column:5} .bd-op + .bd-op, #st-mult + .bd-op{grid-column:7} #st-debt{grid-column:9}
+.bd-op{--fs:clamp(17px,4.8vw,22px);height:calc(var(--fs) * 1.2);display:flex;align-items:center;font:600 18px/1 var(--f-ui);color:var(--muted);opacity:.8}
+/* the multiplier: the box's main number, bigger than the rest; long values step down in size */
+.bd-mult{--fs:clamp(17px,4.8vw,22px);height:calc(var(--fs) * 1.2);display:flex;align-items:center;   /* as tall as the other numbers' line: it never makes the box taller */
+  --mfs:clamp(25px,7.4vw,32px);font:900 calc(var(--mfs) * var(--mk, 1))/1 var(--f-display);font-variant-numeric:tabular-nums;color:#ff8a70;
+  letter-spacing:-.01em;white-space:nowrap;text-shadow:0 0 18px rgba(255,110,85,.45),0 2px 0 rgba(0,0,0,.35);transform-origin:50% 70%}
+.bd-mult.m1{--mk:.8} .bd-mult.m2{--mk:.66} .bd-mult.m3{--mk:.54} .bd-mult.m4{--mk:.46}
+.stat.bd.zero .bd-mult{color:var(--muted);text-shadow:none;opacity:.7}
+.bd-win{position:relative;display:inline-block}
+.bd-mult.roll .bd-win{clip-path:inset(-2px -40px -1px -40px)}   /* only while it rolls */
+.bd-win b{display:block;font-weight:inherit;line-height:1.1}
+.bd-old{position:absolute;right:0;top:0}
+.bd-mult.roll{animation:bdPulse .6s ease}
+.bd-mult.roll.up .bd-new{animation:bdInUp .42s cubic-bezier(.2,.8,.3,1.2) both}
+.bd-mult.roll.up .bd-old{animation:bdOutUp .42s ease both}
+.bd-mult.roll.down .bd-new{animation:bdInDown .42s cubic-bezier(.2,.8,.3,1.2) both}
+.bd-mult.roll.down .bd-old{animation:bdOutDown .42s ease both}
+@keyframes bdInUp{from{transform:translateY(100%);opacity:0}to{transform:none;opacity:1}}
+@keyframes bdOutUp{from{transform:none;opacity:1}to{transform:translateY(-100%);opacity:0}}
+@keyframes bdInDown{from{transform:translateY(-100%);opacity:0}to{transform:none;opacity:1}}
+@keyframes bdOutDown{from{transform:none;opacity:1}to{transform:translateY(100%);opacity:0}}
+@keyframes bdPulse{35%{transform:scale(1.16);text-shadow:0 0 22px rgba(255,110,85,.95),0 2px 0 rgba(0,0,0,.35)}}
+/* choosing the bet: the whole box is the preview */
+.stat.bd.pending{border:1.5px dashed rgba(255,143,122,.7);
+  background:repeating-linear-gradient(135deg,rgba(255,110,85,.1) 0 6px,transparent 6px 12px),var(--panel)}
+.stat.bd.pending .v, .stat.bd.pending .bd-mult{animation:pendBreathe 2.2s ease-in-out infinite}
+.stat.bd.pending .bd-cell.debt .v{text-shadow:none}
+.dm-next{font-weight:800;opacity:.85;white-space:nowrap}
+@media (prefers-reduced-motion: reduce){ .bd-mult.roll, .bd-mult.roll .bd-new, .bd-mult.roll .bd-old, .stat.bd.pending .v, .stat.bd.pending .bd-mult{animation:none} }
+html.light .stat.bd{background:linear-gradient(90deg,transparent 45%,#ffe2da),var(--panel);border-color:rgba(194,65,45,.4)}
+html.light .stat.bd.zero{background:var(--panel);border-color:var(--line)}
+html.light .bd-cell.debt .v{text-shadow:none}
+html.light .bd-cell.debt .k, html.light .bd-mult{color:#a2321f}
 @keyframes bump{30%{transform:scale(1.14)}}
 .coin{display:inline-block;width:.78em;height:.78em;border-radius:50%;flex:none;
   background:radial-gradient(circle at 35% 30%, #fff3c4 0 12%, var(--gold-1) 30%, var(--gold-2) 62%, #9b7426 100%);
