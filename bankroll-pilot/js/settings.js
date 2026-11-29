@@ -1,17 +1,16 @@
 /* Bankroll · settings: sound, vibration, animation speed, theme, four-colour deck, cosmetics, seeds */
 'use strict';
 
-const PREF_DEFAULTS = { sound:true, volume:0.8, haptics:true, speed:'normal', theme:'dark', fourColor:false, pack:'classic', felt:'green', sort:'rank' };
+const PREF_DEFAULTS = { sound:true, volume:0.8, music:true, musicVolume:0.8, haptics:true, speed:'normal', theme:'dark', fourColor:false, pack:'classic', felt:'green', sort:'rank' };
 
-// Card packs (js/packs.js) and table felts unlock as your best level climbs.
+// Card packs (js/packs.js) unlock as your best level climbs. One table felt for now (the others are off; a felt chosen
+// earlier falls back to it).
 const FELTS = [
   { id:'green',    name:'Classic',  level:1, c1:'#17574b', c2:'#0f3d35' },
-  { id:'ocean',    name:'Ocean',    level:2, c1:'#1f5a86', c2:'#123a5c' },
-  { id:'crimson',  name:'Crimson',  level:3, c1:'#7d2a35', c2:'#561a22' },
-  { id:'charcoal', name:'Charcoal', level:4, c1:'#3d424a', c2:'#23262b' },
-  { id:'plum',     name:'Plum',     level:5, c1:'#5d3674', c2:'#3a1f4a' },
 ];
-const bestLevel = () => Math.max((prefs.record && prefs.record.level) || 1, S ? lvl() : 1);
+// (a tester account has every pack: LB.unlockAll, from the server)
+// (the account's best level, from the server, counts too: packs follow the player to another device)
+const bestLevel = () => (typeof LB !== 'undefined' && LB.unlockAll) ? 999 : Math.max((prefs.record && prefs.record.level) || 1, (typeof LB !== 'undefined' && LB.bestLevel) || 1, S ? lvl() : 1);
 const isUnlocked = item => !!item && bestLevel() >= item.level;
 
 function effectiveTheme(){
@@ -25,7 +24,7 @@ function applyPrefs(){
   const light = effectiveTheme() === 'light';
   r.classList.toggle('light', light);
   r.style.colorScheme = light ? 'light' : 'dark';
-  r.classList.toggle('four-color', !!prefs.fourColor);
+  r.classList.add('four-color');                       // the four-colour deck, always (diamonds orange, clubs green)
   r.classList.toggle('speed-fast', prefs.speed === 'fast');
   r.classList.toggle('speed-off', prefs.speed === 'off');
   const pack = packById(currentPack());
@@ -39,13 +38,21 @@ try { new MutationObserver(applyPrefs).observe(document.documentElement, { attri
 
 function setPref(k, v){
   if (!(k in PREF_DEFAULTS)) return;
-  if (k === 'volume') v = Math.max(0, Math.min(1, +v));
-  if (k === 'sound' || k === 'fourColor' || k === 'haptics') v = v === true || v === 'true';
+  if (k === 'volume' || k === 'musicVolume') v = Math.max(0, Math.min(1, +v));
+  if (k === 'sound' || k === 'music' || k === 'fourColor' || k === 'haptics') v = v === true || v === 'true';
   if (k === 'pack' && !isUnlocked(packById(v))) return;
   if (k === 'felt' && !isUnlocked(FELTS.find(x => x.id === v))) return;
   prefs[k] = v; if (k === 'theme') prefs.themeChosen = true;
+  if (k === 'sound' || k === 'music') prefs.audioChosen = true;     // the player's own choice (see AUDIO_OPT_IN)
   store(PREF_KEY, prefs); applyPrefs();
   if (k === 'sound' && v) sfx('coin');
+  if (k === 'music'){ applyMusic(); musicBtnState(); }
+  if (k === 'pack'){
+    preloadCourts();
+    // kept with the account too (signed in): the same deck on every device; marked unsent until the server has it
+    prefs.packSynced = false; store(PREF_KEY, prefs);
+    if (typeof LB !== 'undefined' && LB.signedIn && LB.backend && LB.backend.savePack) LB.backend.savePack(v);
+  }
   if (k === 'haptics' && v) buzz(20);
 }
 
@@ -55,19 +62,22 @@ function settingsHTML(){
     `<button data-act="setPref" data-k="${k}" data-v="${v}" aria-pressed="${String(prefs[k]) === String(v)}">${t}</button>`).join('')}</div>`;
   const toggle = (k, label, note) => `<div class="srow"><span>${label}${note ? `<small>${note}</small>` : ''}</span>
     <button class="switch" role="switch" data-act="setPref" data-k="${k}" data-v="${!prefs[k]}" aria-checked="${!!prefs[k]}" aria-label="${label}"><i></i></button></div>`;
+  // on/off and volume on one line: the slider is greyed out while it's off
+  const volRow = (k, label, id, v) => `<div class="srow svol"><span>${label}</span>
+    <input type="range" id="${id}" min="0" max="100" value="${Math.round((v ?? .8) * 100)}" aria-label="${label} volume" ${prefs[k] ? '' : 'disabled'}>
+    <button class="switch" role="switch" data-act="setPref" data-k="${k}" data-v="${!prefs[k]}" aria-checked="${!!prefs[k]}" aria-label="${label}"><i></i></button></div>`;
   const swatches = (k, list, kind) => `<div class="swatches">${list.map(it => {
     const ok = isUnlocked(it), on = (prefs[k] || list[0].id) === it.id;
     return `<button class="sw sw-${kind}" data-act="setPref" data-k="${k}" data-v="${it.id}" ${ok ? '' : 'disabled'} aria-pressed="${on}" style="--c1:${it.c1};--c2:${it.c2}" title="${ok ? it.name : `Reach level ${it.level} to unlock`}">
       <span class="swv"></span><b>${it.name}</b>${ok ? '' : `<small>${LOCK_SVG}Level ${it.level}</small>`}</button>`; }).join('')}</div>`;
   return `<h2>Settings</h2>
     <h3>Sound</h3>
-    ${toggle('sound', 'Sound effects')}
-    <div class="srow"><span>Volume</span><input type="range" id="volRange" min="0" max="100" value="${Math.round((prefs.volume ?? .8) * 100)}" aria-label="Volume" ${prefs.sound ? '' : 'disabled'}></div>
+    ${volRow('music', 'Music', 'musicRange', prefs.musicVolume)}
+    ${volRow('sound', 'Sound effects', 'volRange', prefs.volume)}
     ${toggle('haptics', 'Vibration')}
     <h3>Look</h3>
     <div class="srow"><span>Theme</span>${seg('theme', [['system','System'],['dark','Dark'],['light','Light']], 'Theme')}</div>
     <div class="srow"><span>Animations</span>${seg('speed', [['normal','Normal'],['fast','Fast'],['off','Off']], 'Animations')}</div>
-    ${toggle('fourColor', 'Four-colour deck')}
     <h3>Card pack</h3>
     <div class="packs">${PACKS.map(p => {
       const ok = isUnlocked(p), on = currentPack() === p.id;
@@ -78,15 +88,17 @@ function settingsHTML(){
         <span class="pkcards">${demo}${back}</span>
         <span class="pkname"><b>${p.name}</b>${ok ? '' : `<small>${LOCK_SVG}Level ${p.level}</small>`}</span></button>`;
     }).join('')}</div>
-    <h3>Table felt</h3>
-    ${swatches('felt', FELTS, 'felt')}
     <h3>Seed</h3>
-    <div class="srow"><span>This run</span><code class="seed">${S.seed}</code></div>
+    <div class="srow"><span>This run</span><span class="seedline">${seedHTML()}</span></div>
+    ${!CHALLENGES_ON && telegramLaunch() && groupsOn() ? `<div class="srow"><span>Chat leaderboard<small>Send a scoreboard to a group: everyone's best run shows on it</small></span><button class="btn" data-act="shareChatGame">Send</button></div>` : ''}
+    ${CHALLENGES_ON && groupsOn() ? `<div class="srow"><span>Play with friends<small>Send a new deck to a chat: everyone plays it once, then compare</small></span><button class="btn" data-act="createGroup">Challenge</button></div>` : ''}
+    ${dailyTodo() ? `<div class="srow"><span>Daily challenge<small>Today's deck for everyone, one try</small></span><button class="btn" data-act="playDaily">Play</button></div>` : ''}
     <form class="seedform" data-form="seed"><input id="seedInput" placeholder="ABCD-1234" maxlength="9" autocomplete="off" spellcheck="false" aria-label="Seed to play">
       <button class="btn" type="submit">Play</button></form>
     <p class="snote" id="seedMsg"></p>
     <h3>Help</h3>
-    <div class="srow"><span>Tutorial</span><button class="btn" data-act="replayTutorial">Replay</button></div>
+    <div class="srow"><span>Introduction</span><button class="btn" data-act="replayTutorial">Replay</button></div>
+    ${onPortal() ? `<div class="srow"><span>Privacy<small>What Bankroll stores for its leaderboard</small></span><button class="btn" data-act="privacy">Read</button></div>` : ''}
     <div class="srow kbrow"><span>Keys<small>1–9 swap · D discard/deal · C cash out · N next · T throw away · P power-up · W 10-swap · ↑↓ bet · K tracker · Y history · ? help</small></span></div>
     <div class="actions"><button class="btn gold" data-act="close">Done</button></div>`;
 }
@@ -95,7 +107,7 @@ function settingsHTML(){
 // The first time a level is reached (beyond any earlier run), the card packs and felts it unlocks are announced,
 // with a button to start using each one. prefs.unlockedUpTo remembers the highest level already announced.
 function checkUnlocks(){
-  const seen = Math.max(prefs.unlockedUpTo || 0, (prefs.record && prefs.record.level) || 1);
+  const seen = Math.max(prefs.unlockedUpTo || 0, (prefs.record && prefs.record.level) || 1, (typeof LB !== 'undefined' && LB.bestLevel) || 1);
   const L = lvl();
   if (L <= seen) return;
   prefs.unlockedUpTo = L; store(PREF_KEY, prefs);

@@ -7,7 +7,11 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Bankroll">
-<meta property="og:description" content="A card game: build a paying hand, mind the debt.">
+<meta property="og:description" content="A poker-style card game: bet, chase pairs, straights and flushes that multiply each other, and cash out before the debt catches you. Challenge your friends on the same deck.">
+<meta property="og:video" content="https://mahbod.me/bankroll-pilot/img/share/challenge.mp4">
+<meta property="og:video:type" content="video/mp4">
+<meta property="og:video:width" content="640">
+<meta property="og:video:height" content="360">
 <meta property="og:url" content="https://mahbod.me/bankroll-pilot/">
 <meta property="og:image" content="https://mahbod.me/bankroll-pilot/img/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -31,10 +35,10 @@
 <body>
 <div class="app" id="app">
   <header class="top">
-    <h1 class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><use href="#logo"/></svg><span>Bankroll</span><em class="pilot" title="Pilot rules: half a bet to deal">Pilot</em></h1>
+    <h1 class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><use href="#logo"/></svg><span>Bankroll</span></h1>
     <div class="iconbtns">
-      <button class="iconbtn" id="boardBtn" data-act="openBoard" aria-label="Leaderboard" title="Leaderboard" hidden><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7M10 17h4"/></svg></button>
-      <button class="iconbtn" data-act="history" aria-label="History" title="History"><svg viewBox="0 0 24 24"><path d="M4 19.5h16"/><path d="M5 16l4.5-5 3.5 3 6-7"/><circle cx="19" cy="7" r="1.2"/></svg></button>
+      <button class="iconbtn musicbtn" id="musicBtn" data-act="toggleMusic" aria-label="Music" title="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path class="mute" d="M3 3l18 18"/></svg></button>
+      <button class="iconbtn" data-act="history" aria-label="History and leaderboard" title="History and leaderboard"><svg viewBox="0 0 24 24"><path d="M4 19.5h16"/><path d="M5 16l4.5-5 3.5 3 6-7"/><circle cx="19" cy="7" r="1.2"/></svg></button>
       <button class="iconbtn" data-act="help" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4"/><path d="M12 16.8v.2"/></svg></button>
       <button class="iconbtn" data-act="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button>
       <button class="iconbtn" data-act="restart" aria-label="New game" title="New game"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button>
@@ -47,7 +51,6 @@
   <section class="rail" aria-label="Card table">
     <div class="felt">
       <div class="pit" id="pit"></div>
-      <div class="powers" id="powers"></div>
       <div>
         <div class="handhead" id="handhead"></div>
         <div class="hand" id="hand"></div>
@@ -56,6 +59,7 @@
   </section>
 
   <aside class="side">
+    <section class="powers" id="powers" aria-label="Power-ups"></section>
     <div class="dock">
       <section class="value" id="value" aria-label="Current hand value"></section>
       <div class="dock-in" id="dock"></div>
@@ -89,8 +93,12 @@
 <script src="js/packs.js"></script>
 <script src="js/tutorial.js"></script>
 <script src="js/leaderboard.js"></script>
+<script src="js/social.js"></script>
+<script src="js/cardraster.js"></script>
+<script src="js/sharecard.js"></script>
 <script src="js/input.js"></script>
 <script src="js/telegram.js"></script>
+<script src="js/portal.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

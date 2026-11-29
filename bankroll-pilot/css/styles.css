@@ -42,10 +42,15 @@
   --gutter: 16px;
 }
 @supports (height: 100svh){ :root{ --vh: 100svh } }
+/* big screens (fitScreen in fx.js): the game and everything floating over it are zoomed by --z; the viewport sizes
+   the layout reads are divided by it, so the layout works as if on a ~1300×840 screen */
+html.zoomed{ --vh: calc(100vh / var(--z)); --uw: calc(9.5vw / var(--z)) }
+html.zoomed .app, html.zoomed #modalRoot, html.zoomed .toast, html.zoomed .float, html.zoomed .coach, html.zoomed .ghost, html.zoomed .pfly{ zoom: var(--z) }
 
 /* ================= page ================= */
 html,body{height:100%;margin:0}
 body{
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;   /* nothing in the game is selectable text */
   background:
     radial-gradient(120% 80% at 50% 0%, var(--page-1) 0%, var(--page-2) 38%, var(--page-3) 100%) fixed,
     var(--page-3);
@@ -76,11 +81,12 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 .iconbtn svg{width:17px;height:17px;stroke:var(--brass-hi);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* ================= ledger + level bar ================= */
-.ledger{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.ledger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .stat{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 60%),var(--panel);border:1px solid var(--line);
   border-radius:12px;padding:6px 10px 7px;min-width:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
 .stat .k{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
-.stat .v{--fs:clamp(17px,4.8vw,22px);font-size:calc(var(--fs) * var(--k, 1));min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:800;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:5px;line-height:1.2;white-space:nowrap;letter-spacing:-.01em}
+.stat .v{--fs:clamp(17px,4.8vw,22px);font-size:calc(var(--fs) * var(--k, 1));height:calc(var(--fs) * 1.2);   /* a fixed height: a smaller font for a long number doesn't move the panel */
+  min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:800;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:5px;line-height:1.2;white-space:nowrap;letter-spacing:-.01em}
 .stat.debt{border-color:rgba(255,143,122,.6);background:linear-gradient(180deg,rgba(150,32,20,.62),rgba(70,10,6,.7))}
 .stat.debt .k{color:#ffb4a6}
 .stat.debt .v{color:var(--debt);font-weight:900;text-shadow:0 0 14px rgba(255,110,85,.35)}
@@ -88,8 +94,59 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 .stat.debt.zero .k{color:var(--muted)}
 .stat.debt.zero .v{color:var(--text);text-shadow:none}
 .stat.hit{animation:hit .5s ease}
+/* bet being chosen: Bet and Debt are a preview — dashed outline, hatched fill, a slow breathing value */
+.stat.pending, .stat.debt.pending{border:1.5px dashed rgba(245,217,140,.55);
+  background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 6px,transparent 6px 12px),var(--panel);box-shadow:none}
+.stat.debt.pending{border-color:rgba(255,143,122,.75);background:repeating-linear-gradient(135deg,rgba(255,110,85,.13) 0 6px,transparent 6px 12px),var(--panel)}
+.stat.pending .v{opacity:.82;animation:pendBreathe 2.2s ease-in-out infinite}
+.stat.debt.pending .k{color:#ffb4a6}
+.stat.debt.pending .v{color:var(--debt);text-shadow:none}
+@keyframes pendBreathe{50%{opacity:.5}}
+@media (prefers-reduced-motion: reduce){.stat.pending .v{animation:none}}
 @keyframes hit{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-2px)}80%{transform:translateX(1px)}}
 .stat.bump .v{animation:bump .45s ease}
+/* Bet × multiplier = Debt, one box over two columns (render.js: betStats); the debt end is tinted red */
+/* five parts with an equal-sharing gap either side of each sign, so × sits halfway between the bet and the multiplier
+   and = halfway between the multiplier and the debt */
+.stat.bd{grid-column:span 2;display:grid;grid-template-columns:minmax(0,auto) minmax(4px,1fr) auto minmax(4px,1fr) auto minmax(4px,1fr) auto minmax(4px,1fr) minmax(0,auto);
+  align-items:end;column-gap:0;
+  padding-right:0;overflow:hidden;
+  background:linear-gradient(90deg,transparent 45%,rgba(150,32,20,.55)),linear-gradient(180deg,rgba(255,255,255,.035),transparent 60%),var(--panel);
+  border-color:rgba(255,143,122,.45)}
+.stat.bd.zero{background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 60%),var(--panel);border-color:var(--line)}
+.bd-cell{min-width:0;position:relative;padding-top:calc(9.5px * 1.3)}
+.bd-cell > .k{position:absolute;top:0;left:0;overflow:visible}   /* the label rides above: the spacing goes by the numbers */
+.bd-cell.debt > .k{left:auto;right:10px}
+.bd-cell.hit{animation:hit .5s ease} .bd-cell.bump .v{animation:bump .45s ease}
+.bd-cell.debt{padding-right:10px;text-align:right}
+.bd-cell.debt .v{justify-content:flex-end;color:var(--debt);font-weight:900;text-shadow:0 0 14px rgba(255,110,85,.35)}
+.bd-cell.debt .k{color:#ffb4a6}
+.stat.bd.zero .bd-cell.debt .v{color:var(--text);text-shadow:none}
+.stat.bd.zero .bd-cell.debt .k{color:var(--muted)}
+/* × and =: on the numbers' line, like a written sum */
+#st-bet{grid-column:1} .bd-op{grid-column:3} #st-mult{grid-column:5} .bd-op + .bd-op, #st-mult + .bd-op{grid-column:7} #st-debt{grid-column:9}
+.bd-op{--fs:clamp(17px,4.8vw,22px);height:calc(var(--fs) * 1.2);display:flex;align-items:center;font:600 18px/1 var(--f-ui);color:var(--muted);opacity:.8}
+/* the multiplier: the box's main number, bigger than the rest; long values step down in size */
+.bd-mult{--fs:clamp(17px,4.8vw,22px);height:calc(var(--fs) * 1.2);display:flex;align-items:center;   /* as tall as the other numbers' line: it never makes the box taller */
+  --mfs:clamp(25px,7.4vw,32px);font:900 calc(var(--mfs) * var(--mk, 1))/1 var(--f-display);font-variant-numeric:tabular-nums;color:#ff8a70;
+  letter-spacing:-.01em;white-space:nowrap;text-shadow:0 0 18px rgba(255,110,85,.45),0 2px 0 rgba(0,0,0,.35);transform-origin:50% 70%}
+.bd-mult.m1{--mk:.8} .bd-mult.m2{--mk:.66} .bd-mult.m3{--mk:.54} .bd-mult.m4{--mk:.46}
+.stat.bd.zero .bd-mult{color:var(--muted);text-shadow:none;opacity:.7}
+/* choosing the bet: the whole box is the preview */
+.stat.bd.pending{border:1.5px dashed rgba(255,143,122,.7);
+  background:repeating-linear-gradient(135deg,rgba(255,110,85,.1) 0 6px,transparent 6px 12px),var(--panel)}
+.stat.bd.pending .v{animation:none;opacity:.85}   /* the preview holds still: no breathing */
+.stat.bd.pending .bd-mult{opacity:.85}
+.stat.bd.pending .bd-cell.debt .v{text-shadow:none}
+/* Discard's badge: the hand's cost multiplier after the next card, in the box's own type */
+.cost-tag{display:inline-flex;align-items:baseline;gap:3px;margin-left:7px;padding:1px 7px 2px;border-radius:999px;vertical-align:1px;
+  background:rgba(255,110,85,.16);color:#ffb4a6;font:700 10.5px/1.3 var(--f-ui);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.cost-tag b{font:800 12.5px/1 var(--f-ui);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;color:#ff9a85}
+html.light .cost-tag{background:rgba(194,65,45,.1);color:#a2321f} html.light .cost-tag b{color:#a2321f}
+html.light .stat.bd{background:linear-gradient(90deg,transparent 45%,#ffe2da),var(--panel);border-color:rgba(194,65,45,.4)}
+html.light .stat.bd.zero{background:var(--panel);border-color:var(--line)}
+html.light .bd-cell.debt .v{text-shadow:none}
+html.light .bd-cell.debt .k, html.light .bd-mult{color:#a2321f}
 @keyframes bump{30%{transform:scale(1.14)}}
 .coin{display:inline-block;width:.78em;height:.78em;border-radius:50%;flex:none;
   background:radial-gradient(circle at 35% 30%, #fff3c4 0 12%, var(--gold-1) 30%, var(--gold-2) 62%, #9b7426 100%);
@@ -175,37 +232,74 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 .discardbtn:disabled{cursor:default}
 .discardbtn:not(:disabled):hover .card:last-child{transform:translateY(-4px) rotate(4deg)}
 
-/* ================= power-ups ================= */
-.powers{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-.pu{--tint:217,171,76;position:relative;display:flex;align-items:center;gap:8px;padding:4px 5px 4px 4px;border-radius:999px;min-width:0;
-  background:linear-gradient(135deg, rgba(var(--tint),.24), rgba(0,0,0,.42) 72%);border:1px solid rgba(var(--tint),.55);
-  box-shadow:0 4px 12px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.08)}
+/* ================= power-ups =================
+   Their own place: on phones a tray tucked under the table's wooden rail; on desktop a panel at the top of the right-hand
+   column. Three slots, one per kind. A power-up shows the card it was bought with (fanned when there are several), its
+   badge, the next card's upkeep on a tag that warms as it doubles, how long it has been kept (×price), and ✕ to release one. */
+.rail{z-index:1}
+.powers{position:relative;z-index:0;margin:-22px 14px 0;align-self:stretch;width:auto;box-sizing:border-box;padding:28px 8px 9px;border-radius:0 0 18px 18px;
+  background:
+    repeating-linear-gradient(93deg, rgba(0,0,0,.09) 0 2px, transparent 2px 7px, rgba(255,226,180,.04) 7px 8px, transparent 8px 13px),
+    linear-gradient(180deg,#1f120a,#3a2414 45%,#2a180d);
+  box-shadow:0 12px 26px rgba(0,0,0,.42), inset 0 -1px 0 rgba(255,226,180,.14), inset 0 10px 12px -8px rgba(0,0,0,.7)}
+.ptitle{display:none}
+.pslots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pu, .pslot{position:relative;display:flex;align-items:center;gap:7px;min-width:0;padding:6px 7px;border-radius:12px;box-sizing:border-box;min-height:54px}
+.pu{--tint:217,171,76;background:linear-gradient(135deg, rgba(var(--tint),.24), rgba(0,0,0,.4) 75%);border:1px solid rgba(var(--tint),.6);
+  box-shadow:0 4px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08)}
 .pu-2{--tint:240,110,120} .pu-5{--tint:111,211,193}
-.pu-emb{width:34px;height:34px;flex:none;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
-.pu-body{min-width:0}
-.pu-name{font-size:12.5px;font-weight:800;line-height:1.1;display:flex;align-items:center;gap:5px;white-space:nowrap}
-.pu-n{font-size:10px;font-weight:900;padding:1px 6px;border-radius:999px;background:rgb(var(--tint));color:#15110a}
-.pu-eff{font-size:11px;color:var(--muted);font-weight:600;margin-top:1px;white-space:nowrap}
-.pu-up{display:flex;flex-direction:column;align-items:center;line-height:1;padding:0 2px 0 8px;border-left:1px solid rgba(var(--tint),.3);font-variant-numeric:tabular-nums}
-.pu-up span{display:flex;align-items:center;gap:3px;font-size:13px;font-weight:800}
-.pu-up small{font-size:9px;color:var(--muted);font-weight:700;letter-spacing:.04em;margin-top:3px;white-space:nowrap}
-.pu .x{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.25);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none;padding:0}
+.pslot{border:1px dashed rgba(255,226,180,.22);background:rgba(0,0,0,.18);color:var(--muted)}
+.pslot .pu-name{color:rgba(233,242,235,.6)}
+.ps-ghost{flex:none;width:28px;height:40px;border-radius:5px;border:1.5px dashed rgba(255,226,180,.32);display:grid;place-items:center;
+  font-family:var(--f-card);font-weight:800;font-size:15px;color:rgba(255,226,180,.5)}
+.pu-cards{position:relative;flex:none;--cw:28px;--ch:calc(var(--cw) * 1.42);width:calc(var(--cw) + (var(--k, 1) - 1) * 6px);height:var(--ch);margin:0 4px 0 0}
+.pu-cards .card{position:absolute;top:0;left:0;margin:0;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.pu-cards .card:nth-child(2){left:6px;top:-2px} .pu-cards .card:nth-child(3){left:12px;top:-4px}
+.pu-emb{display:block;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.pu-cards .pu-emb{position:absolute;right:-9px;bottom:-7px;width:22px;height:22px;z-index:2}
+.pu-body{min-width:0;flex:1}
+.pu-name{font-size:11.5px;font-weight:800;line-height:1.15;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
+.pu-n{font-size:9.5px;font-weight:900;padding:1px 5px;border-radius:999px;background:rgb(var(--tint));color:#15110a}
+.pu-eff{display:none;font-size:11px;color:var(--muted);font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pu-price{display:flex;align-items:center;gap:3px;font-size:11px;font-weight:800;margin-top:2px;color:rgba(233,242,235,.6)}
+.pu-cost{display:flex;align-items:center;gap:6px;margin-top:3px;min-width:0}
+.pu-up{display:inline-flex;align-items:center;line-height:1;padding:2px 6px 2px 4px;border-radius:6px;background:rgba(0,0,0,.4);border:1px solid rgba(var(--tint),.45);font-variant-numeric:tabular-nums}
+.pu-up .pu-now{display:flex;align-items:center;gap:3px;font-size:12px;font-weight:900;transition:color .3s}
+.pu-up.h1 .pu-now{color:#ffd27a} .pu-up.h2 .pu-now{color:#ffad5c} .pu-up.h3 .pu-now{color:var(--debt)}
+.pu-up.h3{border-color:rgba(255,143,122,.7);box-shadow:0 0 10px rgba(255,110,85,.35)}
+.pu-up.rise .pu-now{animation:upRise .7s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes upRise{0%{transform:scale(1)}35%{transform:scale(1.35);text-shadow:0 0 12px rgba(255,150,80,.8)}100%{transform:scale(1)}}
+.pu-up .pu-now.f2{font-size:11px} .pu-up .pu-now.f3,.pu-up .pu-now.f4{font-size:10px}
+.pu-kept{display:none;font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pu-kept b{color:var(--text);font-weight:800} .pu.h2 .pu-kept b{color:#ffad5c} .pu.h3 .pu-kept b{color:var(--debt)}
+.pu-name .nm-l{display:none} .pu-name .nm-s{display:inline}
+.pu-name .pu-n{display:none}   /* phones: the badge's +n and the fanned cards show the count */
+.pu .x{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--panel-solid);
+  display:grid;place-items:center;font-size:10px;color:var(--muted);padding:0;z-index:3}
 .pu .x:hover:not(:disabled){color:var(--debt);border-color:var(--debt)}
 .pu .x:disabled{opacity:.35;cursor:not-allowed}
 .pu.pop{animation:puPop .6s cubic-bezier(.2,.9,.3,1.35)}
 @keyframes puPop{0%{transform:scale(.5) rotate(-6deg);opacity:0}60%{opacity:1}100%{transform:none}}
-/* phones (and phones held sideways): emblem and upkeep only; the emblem names it (title and label), the ✕ sits on the corner */
-@media (max-width:560px), (orientation:landscape) and (max-height:560px){
-  .pu{gap:5px;padding:3px 12px 3px 3px}
-  .pu-emb{width:28px;height:28px}
-  .pu-body{display:none}
-  .pu-up{border-left:0;padding:0}
-  .pu-up span{font-size:12px}
-  .pu-up small{margin-top:2px}
-  .pu .x{position:absolute;top:-8px;right:-8px;width:24px;height:24px;font-size:10px;background:var(--panel-solid)}
-}
+/* a power-up just bought: its card flies in (fx.js runPowerFx), then the slot flashes gold */
+.pfly{position:fixed;z-index:48;pointer-events:none}
+.pfly > .card{width:100%;height:100%;margin:0}
+.pu.pu-got{animation:puGot 1.3s ease-out}
+@keyframes puGot{0%{box-shadow:0 0 0 0 rgba(245,217,140,.95), 0 0 0 0 rgba(245,217,140,.6)}35%{box-shadow:0 0 0 6px rgba(245,217,140,.55), 0 0 34px 6px rgba(245,217,140,.65)}100%{box-shadow:0 0 0 14px rgba(245,217,140,0), 0 0 0 0 rgba(245,217,140,0)}}
+.float.pu-say{font-size:13px}
 .powers.short .pu .x{border-color:var(--debt);color:var(--debt);animation:xPulse 1.3s ease-in-out infinite}
 @keyframes xPulse{50%{box-shadow:0 0 0 4px rgba(255,143,122,.35)}}
+/* very narrow phones: names only */
+@media (max-width:380px){ .pu, .pslot{gap:5px;padding:5px} .pu-name{font-size:10.5px} }
+/* tablets: more room, so the effect shows too */
+@media (min-width:700px){
+  .powers{padding:30px 12px 11px;margin-left:22px;margin-right:22px}
+  .pslots{gap:10px}
+  .pu-cards{--cw:32px} .ps-ghost{width:32px;height:45px}
+  .pu-name{font-size:13px} .pu-eff{display:block} .pu-kept{display:block}
+  .pu-name .nm-l{display:inline} .pu-name .nm-s{display:none} .pu-name .pu-n{display:inline}
+  .pu-up .pu-now{font-size:13px}
+}
+html.light .pslot{background:rgba(0,0,0,.25)}
 
 /* ================= hand ================= */
 .handhead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px}
@@ -263,7 +357,10 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 .card.hot{box-shadow:0 0 0 2px var(--brass-hi), 0 0 18px rgba(245,217,140,.55), 0 8px 18px -6px rgba(0,0,0,.55)}
 .card.pick{cursor:pointer}
 @media (hover:hover){ .card.pick:hover{transform:translateY(-6px)} }
-.card.drag{touch-action:none}
+.card.drag, .card.mv{touch-action:none}
+/* dragging a card along the hand: a gold bar shows where it will go */
+.hand > .card.drop-before{box-shadow:-7px 0 0 -2px var(--brass-hi), -7px 0 14px -2px rgba(245,217,140,.7) !important}
+.hand > .card.drop-after{box-shadow:7px 0 0 -2px var(--brass-hi), 7px 0 14px -2px rgba(245,217,140,.7) !important}
 .card.dragging{opacity:.25}
 .ghost{position:fixed;z-index:50;pointer-events:none;margin:0;transform:rotate(-4deg) scale(1.06);box-shadow:0 18px 36px rgba(0,0,0,.55)!important}
 .spot .stage.droppable{background:radial-gradient(closest-side, rgba(245,217,140,.45), transparent);outline:2px dashed var(--brass-hi);outline-offset:-2px}
@@ -342,10 +439,10 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 .betbox .step{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:19px;font-weight:800;flex:none;padding:0;
   touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .betbox .step:disabled{opacity:.35}
-.betbox .val{flex:1 1 72px;min-width:64px;font-weight:800;font-size:18px;text-align:center;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:5px;justify-content:center;
+.betbox .val{flex:1 1 72px;min-width:0;overflow:hidden;font-weight:800;font-size:18px;text-align:center;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:5px;justify-content:center;
   height:38px;box-sizing:border-box;background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:0 6px 0 8px;cursor:text}
 .betbox .val:focus-within{border-color:var(--brass-hi)}
-.betbox .val input{width:5ch;min-width:2ch;background:transparent;border:0;color:var(--text);font:inherit;text-align:center;padding:4px 0;-moz-appearance:textfield;appearance:textfield}
+.betbox .val input{width:100%;min-width:0;flex:1 1 0;background:transparent;border:0;color:var(--text);font:inherit;text-align:center;padding:4px 0;-moz-appearance:textfield;appearance:textfield}
 .betbox .val input::-webkit-outer-spin-button,.betbox .val input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .betbox .val input:focus{outline:none}
 .presets{display:flex;gap:4px;flex:1 1 auto;min-width:0}
@@ -506,29 +603,62 @@ kbd{display:none;font:700 10.5px/1 var(--f-ui);padding:3px 5px;border-radius:5px
 .tile.new{border-color:var(--brass-hi);box-shadow:0 0 0 1px var(--brass-hi) inset, 0 0 14px rgba(245,217,140,.25)}
 .tile i{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#2b1d03;background:var(--gold-1);border-radius:999px;padding:1px 7px;align-self:flex-start;margin-top:2px}
 @media (max-width:480px){ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
-.ro-actions{position:sticky;bottom:-20px;background:var(--modal-bg);padding:12px 0 4px;margin-bottom:-4px}
+.ro-actions{position:sticky;bottom:-20px;background:linear-gradient(to bottom, transparent, var(--modal-bg) 45%);padding:22px 0 4px;margin-bottom:-4px}   /* fades into the window, no box */
+/* run over: Play again stays pinned at the bottom; Leaderboard and Same cards sit at the end of the page, half and half */
+.modal .ro-actions{display:flex}
+.ro-actions > .btn{width:100%}
+.ro-more{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.ro-row{display:flex;gap:8px} .ro-row:empty{display:none}
+.ro-row > .btn{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px;white-space:nowrap;font-size:clamp(12.5px, 3.7vw, 15px)}
+.btn.gold-line{border-color:var(--brass-hi);color:var(--brass-hi)}
+.ro-more > .btn{width:100%;min-width:0}
 
 /* card tracker */
-.tlegend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:2px 0 14px;font-size:12.5px;font-weight:600}
+.tlegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 12px;font-size:12.5px;font-weight:600;color:var(--muted)}
 .tlegend span{display:inline-flex;align-items:center;gap:6px}
-.tlegend b{font-variant-numeric:tabular-nums}
-.tlegend i{width:14px;height:18px;border-radius:3px;display:inline-block}
-.tlegend .k-deck{background:var(--paper)} .tlegend .k-play{background:var(--paper);box-shadow:0 0 0 2px var(--brass-hi)}
-.tlegend .k-disc{background:#8f8775} .tlegend .k-out{border:1px dashed rgba(157,184,173,.6)}
-.tgrid{display:grid;grid-template-columns:24px repeat(13,minmax(0,1fr));gap:3px;align-items:stretch}
-.tgrid .sl{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1;color:#f3ead5}
-.tgrid .sl.r{color:#ff8a92}
-.tgrid .sl .su{width:17px;height:17px}
-.tgrid .sl small{font-size:10px;color:var(--muted);font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
-.tc{aspect-ratio:.72;border-radius:4px;display:grid;place-items:center;font-family:var(--f-card);font-weight:800;font-size:clamp(11px,3.3vw,16px);letter-spacing:-.03em;min-width:0;position:relative}
-.tc.s-deck{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.4)}
-.tc.s-deck.red{color:var(--suit-red)}
-.tc.s-play{background:var(--paper);color:var(--ink);box-shadow:0 0 0 2px var(--brass-hi),0 0 10px rgba(245,217,140,.5)}
-.tc.s-play.red{color:var(--suit-red)}
-.tc.s-disc{background:#8f8775;color:#3a362d;opacity:.8}
-.tc.s-out{background:transparent;border:1px dashed rgba(157,184,173,.35);color:rgba(157,184,173,.5)}
-.tc.s-out::after{content:"";position:absolute;left:18%;right:18%;top:50%;height:1.5px;background:currentColor;transform:rotate(-30deg)}
-.tjok{display:flex;gap:8px;align-items:center;margin-top:8px}
+.tlegend b{font-variant-numeric:tabular-nums;color:var(--text)}
+.tlegend i{width:12px;height:16px;border-radius:3px;display:inline-block}
+.tlegend .k-deck, .tr-bar .k-deck{background:linear-gradient(170deg,var(--paper-hi),var(--paper))}
+.tlegend .k-play, .tr-bar .k-play{background:linear-gradient(160deg,#fff6d8,#f6dd9c)}
+.tlegend .k-play{box-shadow:0 0 0 1.5px #d9ab4c} .tr-bar .k-play{background:#e8c46e}
+.tlegend .k-disc, .tr-bar .k-disc{background:#7d7666}
+.tlegend .k-out{border:1px dashed rgba(157,184,173,.6)} .tr-bar .k-out{background:repeating-linear-gradient(-45deg, rgba(157,184,173,.35) 0 3px, transparent 3px 6px)}
+/* the split of the deck, at a glance */
+.tr-bar{display:flex;height:8px;border-radius:999px;overflow:hidden;gap:2px;background:rgba(0,0,0,.25);margin-top:2px}
+.tr-bar i{display:block;min-width:3px}
+/* a suit per row: its mark, how many are left (and a small bar of it), then thirteen small cards */
+.tgrid{display:flex;flex-direction:column;gap:6px}
+.tr-row{display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px;align-items:center;--sc:var(--ink-on-felt,#f3ead5)}
+.tr-row.s-H{--sc:#ff8a92} .tr-row.s-D{--sc:#ff9a4d} .tr-row.s-C{--sc:#6fd08e} .tr-row.s-S{--sc:#e8e2d2}
+.tr-suit{display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--sc)}
+.tr-suit .su{width:17px;height:17px}
+.tr-suit b{font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.tr-suit i{width:24px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--sc) calc(var(--f)*100%),rgba(255,255,255,.12) 0)}
+.tr-suit .jkmark{font-size:15px;color:var(--brass-hi);line-height:1}
+.tr-cards{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px}
+.tr-jk .tr-cards{grid-template-columns:repeat(13,minmax(0,1fr))}
+.tc{aspect-ratio:.7;border-radius:4px;position:relative;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:2px 2px 2px 3px;box-sizing:border-box;overflow:hidden;
+  font-family:var(--f-card);color:var(--sc)}
+.tc b{font-weight:800;font-size:clamp(9px,2.6vw,14px);line-height:1;letter-spacing:-.04em}
+.tc .su{width:clamp(7px,1.9vw,11px);height:clamp(7px,1.9vw,11px);align-self:flex-end}
+.tr-row.s-S .tc{--sc:#22262e} .tr-row.s-H .tc{--sc:#c22a2f} .tr-row.s-D .tc{--sc:#d9570c} .tr-row.s-C .tc{--sc:#1f7a3a}
+.tc.s-deck{background:linear-gradient(170deg,var(--paper-hi),var(--paper) 60%,var(--paper-lo));box-shadow:0 1px 0 var(--paper-edge),0 2px 3px rgba(0,0,0,.35)}
+.tc.s-play{background:linear-gradient(160deg,#fff6d8,#f6dd9c);box-shadow:0 0 0 1.5px #d9ab4c,0 0 7px rgba(245,217,140,.5);transform:translateY(-1px);z-index:1}
+.tc.s-disc{background:#5d584c;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.tr-row .tc.s-disc{--sc:rgba(243,234,213,.42)}
+.tc.s-out{background:transparent;border:1px dashed rgba(157,184,173,.3)}
+.tr-row .tc.s-out{--sc:rgba(157,184,173,.38)}
+.tc.s-out::after{content:"";position:absolute;left:12%;right:12%;top:50%;height:1.2px;background:rgba(157,184,173,.45);transform:rotate(-35deg)}
+.tc.jk{align-items:center;justify-content:center} .tc.jk b{font-size:clamp(10px,2.8vw,15px)}
+.tc.jk.jr{--sc:#c22a2f} .tc.jk.jb{--sc:#22262e}
+.tr-jk .tc.s-disc{--sc:rgba(243,234,213,.42)} .tr-jk .tc.s-out{--sc:rgba(157,184,173,.38)}
+/* the deck says it can be opened: a small eye in its corner */
+.deckbtn{position:relative}
+.deck-peek{position:absolute;right:-6px;bottom:-4px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;z-index:3;
+  background:rgba(8,30,25,.82);box-shadow:0 0 0 1px rgba(217,171,76,.55),0 2px 6px rgba(0,0,0,.4);color:var(--brass-hi);opacity:.85;transition:opacity .2s,transform .2s}
+.deck-peek svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.deck-peek svg circle{fill:currentColor;stroke:none}
+.deckbtn:hover .deck-peek, .deckbtn:focus-visible .deck-peek{opacity:1;transform:scale(1.08)}
 .tjok .tc{width:clamp(22px,6vw,34px);font-family:var(--f-ui);font-size:clamp(11px,3vw,14px)}
 
 /* settings */
@@ -554,7 +684,7 @@ kbd{display:none;font:700 10.5px/1 var(--f-ui);padding:3px 5px;border-radius:5px
 .swv{width:64px;height:44px;border-radius:9px;display:block;background:radial-gradient(90% 70% at 50% 35%,rgba(255,255,255,.1),transparent 70%),linear-gradient(180deg,var(--c1),var(--c2));box-shadow:inset 0 0 0 3px #4a2c19, 0 2px 6px rgba(0,0,0,.35)}
 .snote{font-size:12.5px;color:var(--muted);margin:8px 0 0}
 .snote.err,.err{color:var(--debt)}
-code.seed{white-space:nowrap;font:800 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;padding:6px 9px;border-radius:8px;background:var(--inset);border:1px solid var(--line);user-select:all}
+code.seed{white-space:nowrap;font:800 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;padding:6px 9px;border-radius:8px;background:var(--inset);border:1px solid var(--line)}
 .seedform{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .seedform input{flex:1 1 140px;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--inset);color:var(--text);
   font:800 15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;padding:0 12px;text-transform:uppercase;box-sizing:border-box}
@@ -587,6 +717,11 @@ code.seed{white-space:nowrap;font:800 14px/1 ui-monospace,SFMono-Regular,Menlo,C
 .chart .ch-end.short{fill:var(--debt)}
 .chart .ch-target{stroke:var(--debt);stroke-width:1.6;stroke-dasharray:5 4}
 .chart .ch-tl{fill:var(--debt);font:800 9.5px var(--f-ui)}
+/* a run that ended below zero: the last hand drops through the zero line to an arrow (js/history.js) */
+.chart .ch-fall{fill:none;stroke-width:2.4;stroke-linecap:round}
+.chart .ch-fa1{stop-color:var(--brass-hi)} .chart .ch-fa2{stop-color:var(--debt)}
+.chart .ch-head{fill:var(--debt);filter:drop-shadow(0 0 3px rgba(240,120,100,.55))}
+.chart .ch-loss{fill:var(--debt);font:800 10px var(--f-ui);font-variant-numeric:tabular-nums}
 .hsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 4px}
 .hsum div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .hsum span{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800}
@@ -625,8 +760,10 @@ code.seed{white-space:nowrap;font:800 14px/1 ui-monospace,SFMono-Regular,Menlo,C
 .th-mult small{font-family:var(--f-ui);font-size:.62em;font-weight:700;margin-right:1px;vertical-align:.12em}
 .th-head .bname{font-size:14.5px}
 .th-cards{--cw:clamp(42px,11.5vw,54px);gap:5px;margin:10px 0 6px}
-.th-labels{margin:0;text-align:center;font-size:13px;font-weight:700;color:var(--muted)}
-.th-labels span{color:var(--brass)}
+/* the top hand: one row, slightly overlapping, with its combo brackets above and below (leaderboard.js lbHandHTML) */
+.th-hand{position:relative;margin:12px auto 8px}
+.th-hand > .card{position:absolute;margin:0;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.th-hand .links{position:absolute;inset:0;width:auto}
 .hboard{margin-top:8px}
 .hboard .brow{grid-template-columns:28px minmax(0,1fr) 56px minmax(0,1.1fr)}
 .hboard .hm{font-weight:800;color:var(--brass-hi)}
@@ -634,19 +771,54 @@ code.seed{white-space:nowrap;font:800 14px/1 ui-monospace,SFMono-Regular,Menlo,C
 @media (max-width:420px){ .hboard .brow{grid-template-columns:22px minmax(0,1fr) 52px} .hboard .hlab{display:none} }
 
 /* ================= tutorial coach ================= */
-.coach{position:fixed;z-index:38;background:linear-gradient(180deg,#14453c,#0c2f29);border:1px solid var(--brass-hi);border-radius:16px;padding:12px 14px 10px;
+.coach{position:fixed;z-index:38;box-sizing:border-box;background:linear-gradient(180deg,#14453c,#0c2f29);border:1px solid var(--brass-hi);border-radius:16px;padding:12px 14px 10px;
   box-shadow:0 14px 40px rgba(0,0,0,.5);font-size:13.5px;line-height:1.45;animation:pop .25s ease;box-sizing:border-box}
 .coach::before{content:"";position:absolute;left:var(--ax);width:12px;height:12px;background:inherit;border:1px solid var(--brass-hi);transform:translateX(-50%) rotate(45deg)}
 .coach[data-side="below"]::before{top:-7px;border-right:0;border-bottom:0;background:#14453c}
 .coach[data-side="above"]::before{bottom:-7px;border-left:0;border-top:0;background:#0c2f29}
 .coach .ch-step{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);font-weight:800}
-.coach b{display:block;font-size:15px;margin:2px 0 2px;color:var(--brass-hi)}
+.coach > b{display:block;font-size:15px;margin:2px 0 2px;color:var(--brass-hi)}
+.coach p b{color:var(--brass-hi)}
 .coach p{margin:0 0 8px}
 .coach .ch-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.coach .ch-skip{border:0;background:none;color:var(--muted);font-size:12.5px;font-weight:700;padding:8px 0;min-height:36px}
+.coach .ch-skip{border:0;background:none;color:var(--muted);font-size:12px;font-weight:600;padding:6px 2px;min-height:32px;opacity:.75;
+  text-decoration:underline;text-decoration-color:rgba(157,184,173,.4);text-underline-offset:3px;cursor:pointer}
+.coach .ch-skip:hover, .coach .ch-skip:focus-visible{opacity:1;color:var(--text)}
+.coach .ch-x{position:absolute;top:6px;right:6px;z-index:2;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;
+  color:var(--muted);display:grid;place-items:center;cursor:pointer;opacity:.8}
+.coach .ch-x svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.coach .ch-x:hover, .coach .ch-x:focus-visible{opacity:1;color:var(--brass-hi);background:rgba(255,255,255,.07)}
+.coach .ch-step, .coach > b{padding-right:24px}
+.coach.scroll .ch-x{position:sticky;float:right;top:0;margin:-6px -8px 0 0}
 .coach .ch-next{min-height:38px;padding:8px 16px}
 .coach-on{outline:2px solid var(--gold-1) !important;outline-offset:4px;border-radius:12px;animation:coachGlow 1.6s ease-in-out infinite}
 @keyframes coachGlow{50%{outline-color:rgba(245,217,140,.35)}}
+/* the introduction: only the control a step asks for responds (it pulses); highlighted parts glow; the bubble sits above
+   dialogs, and a centred bubble dims the table behind it */
+html.intro-on .app, html.intro-on #modalRoot{pointer-events:none}
+html.intro-on .intro-ok, html.intro-on .intro-ok *{pointer-events:auto}
+html.intro-on #modalRoot .m-privacy{pointer-events:auto}   /* the portal's privacy page, opened from its notice */
+html.intro-on #coach{z-index:42}
+.intro-ok{animation:introPulse 1.3s ease-in-out infinite;border-radius:12px}
+.card.intro-ok{animation:none;box-shadow:0 0 0 3px var(--gold-1), 0 0 22px rgba(245,217,140,.7) !important}
+@keyframes introPulse{50%{box-shadow:0 0 0 4px rgba(245,217,140,.55), 0 0 22px rgba(245,217,140,.45)}}
+.intro-hl{outline:2px solid var(--gold-1) !important;outline-offset:3px;border-radius:12px}
+html.intro-center .app{filter:brightness(.4) saturate(.8);transition:filter .3s}
+.coach.wide{padding:16px 18px 12px}
+.coach.wide::before{display:none}
+.coach.wide > b{font-size:19px;font-family:var(--f-display);font-weight:400}
+.coach .intro-combos{margin:8px 0 10px}
+.intro-mix{margin:4px 0 12px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--brass-hi);
+  background:radial-gradient(120% 120% at 0% 0%, rgba(245,217,140,.18), transparent 60%),rgba(2,16,13,.45);box-shadow:0 0 18px rgba(245,217,140,.18)}
+.intro-mix .im-head{font-family:var(--f-display);font-size:18px;color:var(--brass-hi);margin-bottom:8px}
+.intro-mix .im-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.intro-mix .cx{display:flex;gap:3px;--cw:34px;--ch:calc(34px * 1.42)}
+.intro-mix .im-sum{display:flex;flex-direction:column;gap:2px;font-size:14px;font-weight:700}
+.intro-mix .im-sum b{color:var(--brass-hi);margin-left:4px}
+.intro-mix .im-total{margin-top:10px;text-align:center;font-size:17px;font-weight:800;letter-spacing:.01em}
+.intro-mix .im-total b{font-family:var(--f-display);font-weight:400;font-size:30px;color:var(--brass-hi);vertical-align:-3px;margin-left:4px}
+.intro-mix .x{font-size:.7em;opacity:.85}
+html.speed-fast .intro-ok{animation-duration:1.3s !important}
 
 /* ================= effects ================= */
 .links{position:absolute;left:0;top:0;pointer-events:none;width:100%}
@@ -681,40 +853,25 @@ html.four-color .tc.s-C{color:#1b7a3c}
 .court .ct-hair.thin{stroke-width:.5;opacity:.75}
 .card .ace-orn{position:absolute;width:calc(var(--cw)*.9);height:calc(var(--cw)*.9);left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
 .card:not(.pk-classic) .pips.ace::after{display:none}
-.card.pk-classic{--court-border:#1d1f26}
-.card.pk-deco{--paper:#f7f1e1; --paper-hi:#fffaf0; --paper-lo:#ece0c2; --ink:#1b2238; --suit-red:#b8323c; --gold:#b8913a; --line:#1b2238;
-  --skin:#f1d9bd; --cbg:#f3ead2; --idx-font:'Limelight',Georgia,serif; --court-border:#b8913a; --c4d:#d8600f; --c4c:#1d7342}
-.card.pk-deco:not(.back)::before{border:1px solid var(--gold);box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 2.6px var(--gold)}
-.card.pk-deco .pp{stroke:var(--gold);stroke-width:5px;paint-order:stroke fill;stroke-linejoin:round}
-.card.pk-deco .ix b{letter-spacing:-.02em}
-.card.pk-deco .ace-orn{width:calc(var(--cw)*.8);height:calc(var(--cw)*.8)}
-.card.pk-botanical{--paper:#f6f3e7; --paper-hi:#fcfaf1; --paper-lo:#e9e3cc; --ink:#22392c; --suit-red:#b04a37; --gold:#a58a3c; --line:#22392c;
-  --leaf:#5f7f4b; --cbg:transparent; --idx-font:'Cormorant Garamond',Georgia,serif; --c4d:#cf6418; --c4c:#2f7d45}
-.card.pk-botanical:not(.back)::before{border-color:rgba(95,127,75,.45)}
-.card.pk-botanical .ix b{font-style:italic;font-weight:700;letter-spacing:0;font-size:calc(var(--cw)*.27)}
-.card.pk-onyx{--paper:#1b1b20; --paper-hi:#2a2a31; --paper-lo:#131317; --ink:#e6c26a; --suit-red:#ff7b6b; --gold:#c9a24a; --line:#e6c26a;
-  --idx-font:'Josefin Sans',var(--f-ui); --c4d:#ff9a4d; --c4c:#6fd39a}
-.card.pk-onyx:not(.back){box-shadow:0 1px 0 #000, 0 2px 3px rgba(0,0,0,.3), 0 8px 18px -6px rgba(0,0,0,.6), inset 0 0 0 1px rgba(201,162,74,.4)}
-.card.pk-onyx:not(.back)::before{border-color:rgba(201,162,74,.28)}
-.card.pk-onyx .ix b{font-weight:600;letter-spacing:-.04em}
-.card.pk-onyx .court{background:transparent}
-.card.pk-royal{--paper:#fbf6ef; --paper-hi:#fffdf9; --paper-lo:#efe4d6; --ink:#2a1840; --suit-red:#a8233a; --gold:#b88a2e; --line:#2a1840;
-  --cameo:#efe4f3; --cbg:#f6eef5; --idx-font:'Cinzel Decorative',Georgia,serif; --court-border:#b88a2e; --c4d:#d65a12; --c4c:#246b3c}
-.card.pk-royal:not(.back)::before{border:1px solid rgba(42,24,64,.5);box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--gold)}
-.card.pk-royal .pp{stroke:var(--gold);stroke-width:4px;paint-order:stroke fill;stroke-linejoin:round}
-.card.pk-royal .ix b{font-size:calc(var(--cw)*.2);letter-spacing:-.08em}
-.card.pk-deco.joker .medal,.card.pk-royal.joker .medal{box-shadow:inset 0 0 0 2px var(--gold), inset 0 0 0 4px var(--paper), inset 0 0 0 5px currentColor}
-.card.pk-botanical.joker .medal{box-shadow:inset 0 0 0 2px var(--leaf), inset 0 0 0 4px var(--paper), inset 0 0 0 5px currentColor}
-.card.pk-onyx.joker .medal{background:radial-gradient(circle at 40% 35%, #3a3a43 0 18%, #1d1d23 78%);box-shadow:inset 0 0 0 2px var(--gold), inset 0 0 0 4px #1b1b20, inset 0 0 0 5px currentColor}
+.card.pk-classic{--court-border:#3a3530}
+.card.pk-classic .court{background:transparent;border-radius:calc(var(--cw)*.04)}   /* the art on the card's paper, in a thin frame with softly rounded corners */
+/* Tarot: the Rider–Waite–Smith picture fills the card (its own frame line and title included); the corner indexes sit
+   on paper-coloured notches over its corners */
+.card.pk-tarot{--paper:#f4ead2; --paper-hi:#fbf4e2; --paper-lo:#e6d6b2; --ink:#1d1a16; --suit-red:#b3262e; --idx-font:'Cormorant Garamond',Georgia,serif}
+.card.pk-tarot:not(.back)::before{display:none}
+.card .tart{position:absolute;top:4.6%;bottom:4.6%;left:13%;right:13%;overflow:hidden;border-radius:calc(var(--cw)*.025);box-shadow:0 0 0 1px rgba(29,26,22,.55)}
+.card .tart img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
+.card.pk-tarot .ix b{font-style:italic;font-weight:700;letter-spacing:-.03em}
+.card.pk-tarot:not(.back) .ix{box-shadow:0 0 0 1px rgba(29,26,22,.35)}
+.card.pk-tarot.joker .ix b{font-style:normal;font-size:calc(var(--cw)*.2)}
+.card.pk-tarot .ix.br{display:none}   /* it would hide the end of the card's title; the top corner is the one a fanned hand shows */
+/* classic court art is 0.614 wide per unit of height: the panel takes exactly that shape, so nothing is cropped */
+.card.pk-classic .court{inset:22.8% 26.8%}   /* 46% of the width, in the art's proportions, so the frame clears both corner indexes */
 /* backs: each pack has its own pattern */
-.card.back.pk-deco{background:var(--back-medal) center / 34% auto no-repeat,
-  repeating-conic-gradient(from 0deg at 50% 50%, rgba(245,217,140,.22) 0 5deg, transparent 5deg 15deg), linear-gradient(160deg,var(--back-hi),var(--back))}
-.card.back.pk-onyx{background:var(--back-medal) center / 34% auto no-repeat,
-  repeating-linear-gradient(90deg, rgba(245,217,140,.16) 0 1px, transparent 1px 5px), linear-gradient(160deg,var(--back-hi),var(--back))}
-.card.back.pk-royal{background:var(--back-medal) center / 34% auto no-repeat,
-  radial-gradient(circle, rgba(245,217,140,.32) 0 1.2px, transparent 1.8px) 0 0/7px 7px, linear-gradient(160deg,var(--back-hi),var(--back))}
-.card.back.pk-botanical{background:var(--back-medal) center / 34% auto no-repeat,
-  repeating-linear-gradient(60deg, rgba(245,217,140,.18) 0 1.5px, transparent 1.5px 7px), repeating-linear-gradient(-60deg, rgba(245,217,140,.18) 0 1.5px, transparent 1.5px 7px),
+.card.back.pk-tarot{background:var(--back-medal) center / 34% auto no-repeat,
+  radial-gradient(circle at 50% 50%, transparent 0 calc(var(--cw)*.24), rgba(245,217,140,.5) calc(var(--cw)*.24) calc(var(--cw)*.25), transparent calc(var(--cw)*.255)),
+  radial-gradient(circle, rgba(255,236,180,.85) 0 .8px, transparent 1.4px) 3px 5px/17px 19px,
+  radial-gradient(circle, rgba(255,236,180,.45) 0 .6px, transparent 1.1px) 11px 2px/13px 23px,
   linear-gradient(160deg,var(--back-hi),var(--back))}
 /* The frame breaks around each corner index (a paper-coloured notch painted with the card's own gradient), so labels never sit on border lines. */
 .card:not(.back) .ix{z-index:1;padding:calc(var(--cw)*.022) calc(var(--cw)*.012);margin:calc(var(--cw)*-.022) calc(var(--cw)*-.012);border-radius:calc(var(--cw)*.03);
@@ -739,6 +896,9 @@ html.light .stat.debt .k{color:#a2321f}
 html.light .stat.debt .v{text-shadow:none}
 html.light .stat.debt.zero{border-color:var(--line);background:var(--panel)}
 html.light .stat.debt.zero .k{color:var(--muted)}
+html.light .stat.pending{border-color:rgba(160,120,40,.6);background:repeating-linear-gradient(135deg,rgba(160,120,40,.08) 0 6px,transparent 6px 12px),var(--panel)}
+html.light .stat.debt.pending{border-color:rgba(194,65,45,.6);background:repeating-linear-gradient(135deg,rgba(194,65,45,.08) 0 6px,transparent 6px 12px),var(--panel)}
+html.light .stat.debt.pending .k{color:#a2321f}
 html.light .float{text-shadow:0 1px 3px rgba(255,255,255,.9)}
 html.light .scrim{background:rgba(60,50,30,.35)}
 html.light .rail{box-shadow:0 14px 34px rgba(60,40,20,.28), inset 0 1px 0 rgba(255,255,255,.2), inset 0 -2px 6px rgba(0,0,0,.45)}
@@ -753,6 +913,25 @@ html.light .ro-mult{text-shadow:none}
 /* animation speed (Settings) */
 html.speed-off *, html.speed-off *::before, html.speed-off *::after{animation:none !important;transition:none !important}
 html.speed-fast *, html.speed-fast *::before, html.speed-fast *::after{animation-duration:.22s !important;transition-duration:.1s !important}
+/* Fast speeds up motion (deals, flights, flips, tosses, dialogs) but not highlights: a Joker's pulse, glows, flashes
+   and warnings keep their normal pace, so they can still be seen */
+html.speed-fast .jpulse{animation-duration:.8s !important}
+html.speed-fast .pu.pu-got{animation-duration:1.3s !important}
+html.speed-fast .stat.pending .v{animation-duration:2.2s !important}
+html.speed-fast .lv-goal.ok .lv-track > i::before{animation-duration:3.2s !important}
+html.speed-fast .powers.short .pu .x{animation-duration:1.3s !important}
+html.speed-fast .coach-on{animation-duration:1.6s !important}
+html.speed-fast .ro-mult.blaze{animation-duration:1.4s !important}
+html.speed-fast .g-short b{animation-duration:1.6s !important}
+html.speed-fast .callout.flash{animation-duration:.9s !important}
+html.speed-fast .hnote.trim{animation-duration:1.2s !important}
+html.speed-fast .jitter{animation-duration:.6s !important}
+html.speed-fast .stat.hit{animation-duration:.5s !important}
+html.speed-fast .stat.bump .v{animation-duration:.45s !important}
+html.speed-fast .ro-mult.rolled{animation-duration:.5s !important}
+html.speed-fast .pu-up.rise .pu-now{animation-duration:.7s !important}
+html.speed-fast .rec-rays{animation-duration:30s !important}
+html.speed-fast [data-act="restartNow"]::after{animation-duration:.8s !important}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none !important;transition:none !important}
 }
@@ -793,8 +972,9 @@ html.speed-fast *, html.speed-fast *::before, html.speed-fast *::after{animation
   .dock{padding-top:18px}
   .toast{bottom:calc(200px + env(safe-area-inset-bottom, 0px))}
 }
-/* Desktop: the table on the left; readout and controls in a column on the right. */
-@media (min-width:1080px){
+/* Desktop: the table on the left; readout and controls in a column on the right. (A wide window up to 720px tall
+   — a short laptop window, the CrazyGames frame — takes the sideways layout below instead.) */
+@media (min-width:1080px) and (min-height:721px){
   :root{--chrome:440px;--uw:9.5vw;--umax:122px}
   .app{max-width:1280px;display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"top top" "ledger side" "level side" "rail side";
     grid-template-rows:auto auto auto 1fr;column-gap:24px;row-gap:12px;align-content:start;padding-bottom:24px;min-height:auto}
@@ -808,23 +988,43 @@ html.speed-fast *, html.speed-fast *::before, html.speed-fast *::after{animation
   .side .row .btn.grow{flex:1 1 auto;width:100%}
   .side .row .betbox{flex:0 0 auto}
   .side .dock-in{max-width:none}
+  /* the power-ups: a panel of their own above the controls, one row per kind */
+  .side .powers{margin:0;width:auto;padding:14px 16px 16px;border-radius:20px;background:var(--panel);border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+  .side .ptitle{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800;margin:0 0 10px}
+  .side .pslots{grid-template-columns:1fr;gap:9px}
+  .side .pu, .side .pslot{min-height:66px;padding:9px 12px;gap:14px}
+  .side .pu-cards{--cw:38px;margin-right:6px} .side .ps-ghost{width:38px;height:54px;font-size:18px}
+  .side .pu-cards .pu-emb{width:26px;height:26px;right:-11px;bottom:-8px}
+  .side .pu-name{font-size:14px} .side .pu-eff{display:block;font-size:12px}
+  .side .pu-cost{margin-top:5px} .side .pu-up .pu-now{font-size:14px} .side .pu-kept{font-size:12px}
+  .side .pu .x{position:static;width:30px;height:30px;font-size:12px;margin-left:auto;background:rgba(0,0,0,.25)}
+  .side .pslot .pu-price{margin-top:4px}
   .toast{bottom:40px}
 }
-/* Phones held sideways: the table fills the left; header, ledger and controls share a column on the right. */
-@media (orientation:landscape) and (max-height:560px) and (min-width:600px){
-  :root{--chrome:228px;--uw:11vw;--umax:96px;--gutter:14px}
+/* Phones held sideways, and any wide window up to 720px tall: the table fills the left; header, ledger and controls
+   share a column on the right. */
+@media (orientation:landscape) and (max-height:720px) and (min-width:600px){
+  /* the table fills the left column down to the power-up tray tucked under it; header, ledger and controls on the right */
+  :root{--chrome:212px;--uw:11vw;--umax:110px;--gutter:14px}
   .app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,38vw,360px);
-    grid-template-areas:"rail top" "rail ledger" "rail level" "rail side";grid-template-rows:auto auto auto 1fr;
-    column-gap:14px;row-gap:6px;align-content:start;padding-bottom:max(8px, env(safe-area-inset-bottom, 0px));min-height:auto}
+    grid-template-areas:"rail top" "rail ledger" "rail level" "rail side" "pow side";grid-template-rows:auto auto auto 1fr auto;
+    column-gap:14px;row-gap:6px;align-content:stretch;padding-bottom:max(8px, env(safe-area-inset-bottom, 0px));box-sizing:border-box;min-height:100%}
   .top{grid-area:top} .ledger{grid-area:ledger} .levelbar{grid-area:level}
-  .rail{grid-area:rail;align-self:start;padding:6px;border-radius:24px}
-  .felt{padding:8px 14px 6px;gap:5px;border-radius:19px}
+  .rail{grid-area:rail;align-self:stretch;padding:6px;border-radius:24px}
+  .felt{padding:8px 14px 6px;gap:5px;border-radius:19px;flex:1;justify-content:space-between}
   .felt::before{inset:5px;border-radius:15px}
   .brand{font-size:21px}
   .iconbtn{width:32px;height:32px} .iconbtn svg{width:15px;height:15px}
   .stat{padding:4px 8px 5px} .stat .v{--fs:17px}
-  .side{grid-area:side;display:flex;flex-direction:column;min-height:0}
-  .side .dock{position:static;margin:0;padding:0;background:none;gap:6px}
+  .side{display:contents}
+  .side .dock{grid-area:side;align-self:start;position:static;margin:0;padding:0;background:none;gap:6px}
+  .side .powers{grid-area:pow;margin:-20px 18px 0;width:auto;padding:24px 6px 6px;border-radius:0 0 14px 14px}
+  .side .pslots{gap:6px} .side .pu, .side .pslot{min-height:42px;padding:4px 6px;gap:6px}
+  .side .pu-cards{--cw:24px} .side .ps-ghost{width:24px;height:34px;font-size:13px}
+  .side .pu-name{font-size:11px} .side .pu-kept{display:none}
+  .side .pu-name .nm-l{display:none} .side .pu-name .nm-s{display:inline}
+  .side .pu-eff, .side .pu-name .pu-n{display:none}
   .side .dock-in{gap:6px}
   .value{min-height:28px}
   .ro-mult{font-size:26px}
@@ -834,6 +1034,24 @@ html.speed-fast *, html.speed-fast *::before, html.speed-fast *::after{animation
   .betbox .step{width:34px}
   .betbox input[type=range]{height:20px}
   .toast{bottom:20px}
+}
+/* the sideways layout in a narrow frame (800-860px wide, e.g. CrazyGames on a phone): the header fits its column */
+@media (orientation:landscape) and (max-height:720px) and (min-width:600px) and (max-width:860px){
+  .top{gap:6px} .brand{font-size:18px;gap:6px} .iconbtns{gap:4px} .iconbtn{width:30px;height:30px}
+}
+/* the sideways layout with more height (561-720px: a short laptop window, the CrazyGames frame on a computer): bigger
+   cards and controls */
+@media (orientation:landscape) and (min-height:561px) and (max-height:720px) and (min-width:600px){
+  :root{--chrome:250px;--uw:12vw;--umax:150px}
+  .app{grid-template-columns:minmax(0,1fr) clamp(300px,34vw,400px);row-gap:10px}
+  .brand{font-size:24px}
+  .iconbtn{width:36px;height:36px} .iconbtn svg{width:17px;height:17px}
+  .stat{padding:6px 10px 7px} .stat .v{--fs:21px} .stat .k{font-size:10px}
+  .ro-mult{font-size:34px} .value{min-height:40px}
+  .btn{min-height:50px;font-size:16px}
+  .betbox .step,.betbox .val,.presets .q{height:40px} .betbox .step{width:40px}
+  .side .dock-in{gap:10px}
+  .side .pu, .side .pslot{min-height:50px;padding:6px 8px} .side .pu-name{font-size:12.5px}
 }
 .chip .r{color:#ff8a92}
 html.light .chip .r{color:var(--suit-red)}
@@ -922,9 +1140,307 @@ html.light .ro-mult.fire,html.light .ro-mult.blaze{color:#7a2a00;text-shadow:0 0
 .firecv{position:absolute;z-index:-1;left:-50%;width:200%;bottom:-30%;height:330%;pointer-events:none}
 .ro-mult.blaze .firecv{left:-70%;width:240%;height:430%}
 .ro-mult.blaze{animation:none}
-/* a dark ember outline keeps the digits readable on the flames */
-.ro-mult.fire,.ro-mult.blaze{color:#fff3cf;-webkit-text-stroke:.6px rgba(90,25,0,.55);
-  text-shadow:0 0 1px rgba(70,15,0,.9), 0 1px 3px rgba(60,10,0,.85), 0 0 18px rgba(255,140,40,.55)}
+/* on fire the digits turn into a dark silhouette against the flames, in a sturdy face with no hairlines, with a
+   thin light rim so they still stand out on the felt where the flames thin out */
+.ro-mult.fire #multBig,.ro-mult.blaze #multBig{font-family:var(--f-ui);font-weight:800;letter-spacing:-.02em}
+.ro-mult.fire,.ro-mult.blaze,html.light .ro-mult.fire,html.light .ro-mult.blaze{color:#2a0b02;-webkit-text-stroke:0;
+  text-shadow:0 0 1px #fff3cf, 0 0 2px #fff3cf, 0 0 6px rgba(255,236,170,.95), 0 0 16px rgba(255,170,60,.8)}
 html.light .firecv{mix-blend-mode:multiply;filter:saturate(1.3)}
 .brow.bhead > span{white-space:normal;overflow:visible;text-overflow:clip}
 .brand .pilot{font:800 10px/1 var(--f-ui);letter-spacing:.12em;text-transform:uppercase;color:#2b1d03;background:var(--gold-1);padding:4px 7px;border-radius:999px;align-self:center;text-shadow:none}
+
+/* starting a run: the buttons that start one wait, with a spinner */
+html.starting [data-act="restartNow"], html.starting [data-act="replaySeed"]{pointer-events:none;opacity:.7}
+html.starting [data-act="restartNow"]::after{content:"";width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;margin-left:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* the hand always stays on one row: when the cards don't fit they overlap (corner indices stay visible) */
+.hand{flex-wrap:nowrap;gap:0}
+.hand > *{--cw:max(42px, min(var(--cwh), calc((100cqw - (var(--n, 5) - 1) * var(--hg)) / var(--n, 5))))}
+.hand > * + *{margin-left:min(var(--hg), calc((100cqw - var(--n, 5) * var(--cw)) / (var(--n, 5) - 1)))}
+.hand > .links{margin:0}
+/* a lifted or hovered card sits above its neighbours, so its tags are never covered by the next card */
+.hand .card.armed, .hand .card.pick:hover{z-index:6}
+.card .tag{line-height:1.25;text-align:center}
+.hand > .card:first-child .tag{left:0;transform:none}
+.hand > .card:nth-last-child(1 of .card, .emptyslot) .tag, .hand > .card:last-of-type .tag{left:auto;right:0;transform:none}
+/* price lists: shorter numbers that stay inside their boxes */
+.pb-item{gap:2px}
+.pb-item s{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.pb-item b{font-size:14px}
+
+/* typing still works in the bet and seed boxes */
+input, textarea{user-select:text;-webkit-user-select:text}
+/* power-up description (input.js showTip) */
+.putip{position:fixed;z-index:60;pointer-events:none;box-sizing:border-box;padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.45;color:#e9f2eb;
+  background:linear-gradient(180deg,#14453c,#0c2f29);border:1px solid var(--brass-hi);box-shadow:0 14px 34px rgba(0,0,0,.55);animation:pop .16s ease}
+.putip .tip-h{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--brass-hi);margin-bottom:6px}
+.putip .tip-h .pu-emb{width:24px;height:24px}
+.putip p{margin:0 0 6px} .putip p:last-child{margin:0}
+.putip .tip-cost, .putip .tip-own{font-size:12px;color:#b9cfc6}
+.putip .tip-own{padding-top:6px;border-top:1px solid rgba(245,217,140,.2)}
+.putip b{color:var(--brass-hi)}
+html.zoomed .putip{zoom:var(--z)}
+
+/* ---------- Clear pack: made to be read at a glance on small screens ----------
+   the rank, as large as the card allows, with its suit once under it, both in the top-left corner so they stay visible
+   when cards overlap; white paper and strong inks; court cards carry a small gold crown */
+.card.pk-clear{--idx-font:var(--f-ui); --paper:#ffffff; --paper-hi:#ffffff; --paper-lo:#f1f1ee; --ink:#111216; --suit-red:#d3121f;
+  --c4d:#e06a00; --c4c:#0f7a35; --gold:#d3a43c}
+.card.pk-clear::before{display:none}
+.card.pk-clear:not(.back) .ix{background:transparent}
+.card.pk-clear .ix.tl{left:calc(var(--cw)*.07);top:calc(var(--cw)*.04);width:auto;align-items:flex-start;gap:calc(var(--cw)*.03)}
+.card.pk-clear .ix b{font-family:var(--f-ui);font-weight:900;font-size:calc(var(--cw)*.66);letter-spacing:-.09em;line-height:.8;margin-left:-.03em}
+.card.pk-clear.r10 .ix b{font-size:calc(var(--cw)*.56);letter-spacing:-.12em}
+.card.pk-clear .ix .su{width:calc(var(--cw)*.42);height:calc(var(--cw)*.42)}
+.card.pk-clear .ix.br{display:none}
+.card.pk-clear .cl-mid{position:absolute;right:calc(var(--cw)*.08);bottom:calc(var(--cw)*.08)}
+.card.pk-clear .cl-crown{width:calc(var(--cw)*.36);height:calc(var(--cw)*.22);fill:var(--gold);display:block}
+
+/* seed with a copy button (run over, settings) */
+.seedline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.seedcopy{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--inset);display:inline-grid;place-items:center;padding:0;color:var(--muted)}
+.seedcopy:hover{color:var(--brass-hi);border-color:var(--brass-hi)}
+.seedcopy svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.lbdaily{display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 10px}
+
+/* the bank is broken: coins went to infinity */
+.inf-win{display:flex;flex-direction:column;align-items:center;gap:2px;margin:6px 0 4px}
+.inf-win b{font-family:var(--f-display);font-weight:400;font-size:88px;line-height:1;color:var(--brass-hi);text-shadow:0 0 28px rgba(245,217,140,.7), 0 4px 0 rgba(90,60,10,.5)}
+.inf-win span{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.04em}
+.journey li.won .jn{border-color:var(--gain);color:var(--gain)}
+
+/* group challenge results */
+.ro-group{margin-top:16px} .ro-group .btn{width:100%}
+.gboard .brow{grid-template-columns:22px minmax(0,1fr) 46px 72px 62px}
+.gboard .bname em{font-style:normal;font-size:10px;font-weight:800;color:var(--brass-hi);margin-left:4px;text-transform:uppercase;letter-spacing:.08em}
+.gstat{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;text-align:right}
+.gstat.live{color:var(--brass-hi)} .gstat.done{color:var(--muted)}
+@media (max-width:420px){ .gboard .brow{grid-template-columns:20px minmax(0,1fr) 34px 58px 54px} .gboard .brow > span:nth-child(5){display:block} }
+
+/* ---------- the level bar: level medallion · coins toward the next level (and the deck left) · next level, locked ---------- */
+.lv-med{position:relative;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;box-sizing:border-box;
+  font-variant-numeric:tabular-nums;line-height:1}
+.lv-med b{font-family:var(--f-ui);font-weight:900;font-size:15px}
+.lv-med.long b{font-size:11px}
+.lv-med.cur{background:radial-gradient(circle at 35% 30%, #fff6d2, #f5d98c 45%, #b98a2c);color:#3a2704;
+  box-shadow:inset 0 0 0 2px rgba(107,76,18,.45), 0 3px 8px rgba(0,0,0,.35)}
+.lv-med.next{background:rgba(0,0,0,.28);border:1.5px dashed rgba(233,242,235,.3);color:var(--muted)}
+.lv-med.next .lv-lock{position:absolute;right:-5px;bottom:-4px;width:16px;height:16px;padding:2px;border-radius:50%;background:var(--panel-solid);
+  fill:none;stroke:var(--muted);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;box-sizing:border-box}
+.lv-goal.ok .lv-med.next{border:1.5px solid var(--gain);color:var(--gain);background:rgba(47,143,91,.18);box-shadow:0 0 12px rgba(147,231,168,.35)}
+.lv-goal.ok .lv-med.next .lv-lock{stroke:var(--gain)}
+.lv-goal.opened .lv-med.next{animation:lvOpen 1.2s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes lvOpen{0%{transform:scale(.8)}35%{transform:scale(1.25);box-shadow:0 0 0 6px rgba(147,231,168,.35), 0 0 26px rgba(147,231,168,.7)}100%{transform:none}}
+html.speed-fast .lv-goal.opened .lv-med.next{animation-duration:1.2s !important}
+.lv-mid{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px}
+.lv-deck{height:4px;border-radius:999px;background:rgba(0,0,0,.3);overflow:hidden}
+.lv-deck > i{display:block;height:100%;border-radius:999px;background:rgba(233,242,235,.45);transition:width .4s ease}
+html.light .lv-med.next{background:rgba(255,255,255,.5);border-color:rgba(60,80,70,.3)}
+html.light .lv-deck{background:rgba(0,0,0,.1)} html.light .lv-deck > i{background:rgba(40,60,50,.35)}
+@media (min-width:700px){ .lv-med{width:40px;height:40px} .lv-med b{font-size:17px} .lv-med.long b{font-size:13px} }
+.lv-mid .lv-track{flex:none}
+
+/* ---------- challenge friends: group challenge or duel, and the challenge page ---------- */
+.pickch{display:grid;gap:10px;margin:14px 0 4px}
+.pickopt{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer}
+.pickopt:hover,.pickopt:focus-visible{border-color:var(--brass-hi);background:rgba(255,255,255,.07)}
+.pickopt b{display:block;font-size:15px}
+.pickopt small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35;margin-top:2px}
+.po-ico{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:18px;color:var(--brass-hi);border:1px solid var(--brass-hi)}
+.ghow{margin:0 0 12px;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.45}
+.ghow li{margin:2px 0}
+.gsub{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800;margin:12px 0 6px}
+
+/* ---------- the strip above the level bar: a challenge or the chat leaderboard is being played ---------- */
+.levelbar.has-ch{flex-direction:column;align-items:stretch;gap:6px}
+.playbar{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 10px;border-radius:12px;border:1px solid var(--brass-dim);
+  background:linear-gradient(90deg,rgba(217,171,76,.16),rgba(217,171,76,.05));min-width:0}
+.playbar.duel{border-color:rgba(220,110,90,.45);background:linear-gradient(90deg,rgba(220,110,90,.18),rgba(220,110,90,.05))}
+.pb-ico{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:15px;color:var(--brass-hi);border:1px solid var(--brass-dim)}
+.pb-txt{flex:1;min-width:0;line-height:1.2}
+.pb-txt b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb-txt small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb-btn{flex:none;font:inherit;font-size:12px;font-weight:800;color:var(--brass-hi);background:transparent;border:1px solid var(--brass-dim);border-radius:999px;padding:6px 12px;cursor:pointer}
+.pb-btn:hover{border-color:var(--brass-hi)}
+/* the challenge's result at the top of the run-over window */
+.ro-ch{margin:0 0 14px;padding:12px 14px;border-radius:14px;border:1px solid var(--brass-dim);background:linear-gradient(180deg,rgba(217,171,76,.12),rgba(217,171,76,.03))}
+.ro-ch.duel{border-color:rgba(220,110,90,.45);background:linear-gradient(180deg,rgba(220,110,90,.14),rgba(220,110,90,.03))}
+.roc-head{font-size:20px;font-weight:800;margin:4px 0 8px;color:var(--brass-hi)}
+.roc-head b{font-size:1.25em}
+.ro-ch .gboard{margin:6px 0 10px}
+.m-over .ro-ch:first-child{margin-top:20px}   /* (the run-over window has no top padding: its header normally runs to the edge) */
+.roc-actions{display:flex;gap:8px;flex-wrap:wrap}
+.roc-actions .btn{flex:1 1 auto}
+.cboard .brow{grid-template-columns:28px minmax(0,1fr) 96px}
+.cboard .bname em{font-style:normal;font-size:10px;font-weight:800;color:var(--brass-hi);margin-left:4px;text-transform:uppercase;letter-spacing:.08em}
+
+/* ---------- share buttons ---------- */
+.sharebtn, .commentbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.sharebtn svg, .commentbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.linkshare{font:inherit;font-size:12px;font-weight:800;color:var(--brass-hi);background:transparent;border:1px solid var(--brass-dim);border-radius:999px;padding:4px 10px;margin-left:8px;cursor:pointer;vertical-align:middle}
+.linkshare svg{width:13px;height:13px}
+.lbshare{display:flex;justify-content:center;margin:10px 0 4px}
+/* the header's music switch: a line through the note when it's off */
+.musicbtn .mute{display:none}
+.musicbtn[aria-pressed="false"] .mute{display:inline}
+.musicbtn[aria-pressed="false"] svg{opacity:.6}
+/* the daily challenge, not played yet: a way in at the top of the leaderboard */
+.m-history .lbdaily{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:10px 12px;margin:0 0 12px;
+  border:1px solid var(--brass-dim);border-radius:12px;background:linear-gradient(90deg,rgba(217,171,76,.16),rgba(217,171,76,.04))}
+.m-history .lbdaily span{display:flex;flex-direction:column;min-width:0}
+.m-history .lbdaily b{font-size:14px}
+.m-history .lbdaily small{font-size:12px;color:var(--muted)}
+.m-history .lbdaily .btn{flex:none;min-height:0;padding:8px 18px}
+.daily-offer .ghow{font-size:14px}
+/* the Daily Challenge tab: its own gold look */
+.lbper .lbper-daily{color:var(--brass-hi);font-weight:800}
+.lbper .lbper-daily[aria-pressed="true"]{background:linear-gradient(180deg,rgba(245,217,140,.28),rgba(217,171,76,.14));color:var(--gold-1, #f5d98c)}
+.dailyhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:2px 0 12px;border-radius:14px;
+  border:1px solid var(--brass-dim);background:radial-gradient(120% 140% at 0% 0%,rgba(245,217,140,.2),rgba(217,171,76,.04) 60%)}
+.dailyhead p{margin:4px 0 0;font-size:13px;color:var(--muted);max-width:42ch}
+.dailyhead .btn{flex:none}
+.dh-me{flex:none;display:flex;flex-direction:column;align-items:center;line-height:1}
+.dh-me b{font-family:var(--f-card);font-size:30px;color:var(--brass-hi)}
+.dh-me span{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.dboard .brow{grid-template-columns:34px minmax(0,1fr) 46px 96px}
+.dboard .rk{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-weight:800;font-size:12px}
+.dboard .pod .rk{color:#2a1c05}
+.dboard .p1 .rk{background:linear-gradient(180deg,#fff0b8,#d9ab4c)}
+.dboard .p2 .rk{background:linear-gradient(180deg,#f2f4f6,#a9b2bb)}
+.dboard .p3 .rk{background:linear-gradient(180deg,#f2c79a,#b0703a)}
+.dboard .pod .bname{font-weight:800}
+.dboard .playing{font-style:normal;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--brass-hi);margin-left:4px}
+@media (max-width:420px){ .dboard .brow{grid-template-columns:30px minmax(0,1fr) 36px 80px} .dailyhead{flex-wrap:wrap} }
+
+/* long bets shrink inside the bet box (render.js betFit) */
+.betbox .val.f1{font-size:16px} .betbox .val.f2{font-size:14px} .betbox .val.f3{font-size:12px} .betbox .val.f4{font-size:10.5px}
+/* big multipliers and places in a sturdy face: the display serif's 4 reads like a 1 */
+:root{--f-num:var(--f-ui)}
+.ro-mult #multBig,.rec-mult,.th-mult,.combo-ex b,.rs-eq .tot,.dh-me b,.roc-head b{font-family:var(--f-num);font-weight:800;letter-spacing:-.02em}
+.th-pus{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:6px 0 2px}
+.th-pu{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);padding:3px 9px 3px 4px;border-radius:999px;border:1px solid var(--brass-dim);background:rgba(217,171,76,.1)}
+.th-pu > span{font-family:var(--f-card);font-weight:800;font-size:12px;background:var(--paper, #fbf6ea);color:#1d1f26;border-radius:4px;padding:1px 4px}
+.th-pu > span.r{color:#c3303b}
+/* the leaderboard announcement banner */
+#lbnote{position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 10px);transform:translate(-50%,-140%);z-index:60;display:flex;align-items:center;gap:12px;
+  max-width:min(420px, calc(100vw - 24px));padding:12px 16px 12px 14px;border-radius:16px;border:1px solid var(--brass);color:var(--text);
+  background:linear-gradient(180deg,rgba(40,30,10,.96),rgba(20,16,6,.96));box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 4px rgba(217,171,76,.12);
+  transition:transform .45s cubic-bezier(.2,.9,.3,1.2);font-size:14px}
+#lbnote.show{transform:translate(-50%,0)}
+#lbnote .ln-ico{font-size:26px;flex:none}
+#lbnote .ln-main{min-width:0;display:flex;flex-direction:column;gap:8px}   /* the text, with its buttons in a row underneath */
+#lbnote .ln-txt{min-width:0;line-height:1.35}
+#lbnote .ln-acts{display:flex;gap:8px}
+#lbnote .ln-x{align-self:flex-start;flex:none;width:28px;height:28px;margin:-4px -8px 0 0;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer}
+#lbnote .ln-x:hover{color:var(--text);background:rgba(255,255,255,.08)}
+#lbnote .ln-x svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#lbnote .ln-txt b{color:var(--brass-hi)}
+#lbnote .ln-btn{flex:none;font:inherit;font-size:12px;font-weight:800;color:var(--brass-hi);background:transparent;border:1px solid var(--brass-dim);border-radius:999px;padding:5px 11px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+#lbnote .ln-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+html.light #lbnote{background:#fffaf0;color:#2a1c05}
+@media (prefers-reduced-motion: reduce){ #lbnote{transition:none} }
+/* cards built off screen to be drawn into share pictures (js/cardraster.js) */
+.raster-host{position:fixed;left:-10000px;top:0;pointer-events:none;contain:layout style}
+.raster-host.measuring *{transform:none !important;transition:none !important;animation:none !important}
+.dailyhead .dh-acts{flex:none;display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.dailyhead .dh-acts .btn{min-height:0;padding:9px 16px;justify-content:center}
+@media (max-width:420px){ .dailyhead .dh-acts{flex-direction:row;flex-wrap:wrap;width:100%} .dailyhead .dh-acts .btn{flex:1 1 auto} }
+
+/* games portal (js/portal.js): the privacy page */
+.privacy{text-align:left;font-size:14px;line-height:1.45}
+.privacy ul{margin:8px 0 10px;padding-left:20px}
+.privacy li{margin:6px 0}
+
+/* a new player's Tutorial button (until their first hand is over), and the offer after a losing first hand */
+.tutpill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 9px;border-radius:999px;border:1px solid var(--brass-hi, #f5d98c);
+  background:rgba(245,217,140,.12);color:var(--brass-hi, #f5d98c);font:700 12.5px var(--f-ui);cursor:pointer;animation:tutGlow 2.4s ease-in-out infinite}
+.tutpill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+@keyframes tutGlow{0%,100%{box-shadow:0 0 0 0 rgba(245,217,140,0)}50%{box-shadow:0 0 0 4px rgba(245,217,140,.18)}}
+@media (prefers-reduced-motion: reduce){ .tutpill{animation:none} }
+.tutoffer{text-align:center}
+.tutoffer h2{color:var(--brass-hi, #f5d98c);text-align:center;padding:0;margin-inline:auto}
+.tutoffer .actions{justify-content:center}
+
+/* Settings: a sound's on/off and its volume on one line */
+.srow.svol{display:grid;grid-template-columns:7.2em minmax(0,1fr) auto;align-items:center;gap:14px}
+.srow.svol input[type=range]{width:100%;min-width:0}
+.srow.svol input[type=range]:disabled{opacity:.35}
+
+/* a bubble taller than a short view scrolls (tutorial.js caps its height), with its Skip / Next always in sight */
+.coach.scroll .ch-actions{position:sticky;bottom:-10px;margin-bottom:-10px;padding-bottom:10px;background:#0c2f29;z-index:1}
+
+/* the picture packs (js/packs.js, img/packs/): the picture is the whole face, and the pack's own picture is the back */
+.card.imgcard{background:#000;padding:0;overflow:hidden}
+.card.imgcard::before,.card.imgcard::after{display:none}
+.card.imgcard .cimg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;user-select:none}
+.card.back.imgback{background-color:var(--back);background-position:center;background-size:100% 100%;background-repeat:no-repeat;
+  box-shadow:0 2px 3px rgba(0,0,0,.2), 0 8px 18px -6px rgba(0,0,0,.55)}
+/* the Classic back: the traditional red diamond lattice on a white border (img/back-classic.svg, drawn for the game) */
+.card.back.pk-classic{background:url(../img/back-classic.svg) center / 100% 100% no-repeat, #b8282f;
+  box-shadow:0 2px 3px rgba(0,0,0,.2), 0 8px 18px -6px rgba(0,0,0,.55)}
+
+/* a tap on the card in the center: the hand's cards jitter a little, to show where a tap swaps it in (js/input.js) */
+#hand .card.nudge{animation:nudge .45s cubic-bezier(.36,.07,.19,.97) both}
+@keyframes nudge{20%{transform:translateY(-4px) rotate(-2deg)}45%{transform:translateY(0) rotate(2deg)}70%{transform:translateY(-2px) rotate(-1deg)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){#hand .card.nudge{animation:none;outline:2px solid var(--brass-hi)}}
+
+/* a new level: the coins bar fills up from empty to where the coins are against the new goal (nothing drains: the
+   coins are kept), with a short glow */
+.lv-goal.lv-new .lv-track > i{transition:none;transform-origin:left center;animation:lv-new .9s cubic-bezier(.2,.8,.3,1) both}
+@keyframes lv-new{0%{transform:scaleX(0);filter:brightness(1.8)}60%{filter:brightness(1.35)}100%{transform:scaleX(1);filter:none}}
+@media (prefers-reduced-motion:reduce){.lv-goal.lv-new .lv-track > i{animation:none}}
+
+/* a tap on a card before the deal: the controls light up in the order they're used, the bet, Throw away, then Deal
+   (js/input.js): a soft gold halo that swells and fades, and a band of light passing across each */
+#dock.point .betbox, #dock.point .btn:not([disabled]){animation:pointHalo 1.6s cubic-bezier(.45,0,.25,1) both}
+#dock.point .row .btn:not([disabled]):nth-child(1){animation-delay:.12s}
+#dock.point .row .btn:not([disabled]):nth-child(2){animation-delay:.24s}
+#dock.point [data-act="deal"]:not([disabled]){animation-name:pointHaloStrong}
+#dock.point .betbox{position:relative}
+#dock.point .betbox::after, #dock.point .btn:not([disabled])::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(105deg,transparent 30%,rgba(255,244,214,.20) 46%,rgba(255,244,214,.32) 50%,rgba(255,244,214,.20) 54%,transparent 70%) no-repeat;
+  background-size:250% 100%;animation:pointSheen 1.15s cubic-bezier(.4,0,.2,1) both;animation-delay:inherit}
+@keyframes pointHalo{0%{box-shadow:0 0 0 0 rgba(245,217,140,0),0 0 0 0 rgba(245,217,140,0)}
+  40%{box-shadow:0 0 0 1px rgba(245,217,140,.55),0 0 18px 2px rgba(245,217,140,.22)}
+  100%{box-shadow:0 0 0 1px rgba(245,217,140,0),0 0 24px 6px rgba(245,217,140,0)}}
+@keyframes pointHaloStrong{0%{box-shadow:0 0 0 0 rgba(245,217,140,0),0 0 0 0 rgba(245,217,140,0);transform:none}
+  40%{box-shadow:0 0 0 2px rgba(255,236,178,.8),0 0 26px 4px rgba(245,217,140,.42);transform:translateY(-1px)}
+  100%{box-shadow:0 0 0 2px rgba(255,236,178,0),0 0 34px 10px rgba(245,217,140,0);transform:none}}
+@keyframes pointSheen{0%{background-position:130% 0;opacity:0}20%{opacity:1}80%{opacity:1}100%{background-position:-30% 0;opacity:0}}
+@media (prefers-reduced-motion:reduce){#dock.point .betbox::after, #dock.point .btn::after{display:none}
+  #dock.point [data-act="deal"]:not([disabled]){animation-name:pointHalo}}
+
+/* the daily streak (js/social.js: streakChip): a small gold pill with a flame that flickers softly */
+.streak{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 9px 2px 5px;border-radius:999px;vertical-align:middle;
+  font:700 11.5px/1.4 var(--f-ui);letter-spacing:.02em;text-transform:none;color:#f7dc94;
+  background:linear-gradient(180deg,rgba(242,176,73,.18),rgba(232,116,59,.10));border:1px solid rgba(242,176,73,.45);box-shadow:inset 0 1px 0 rgba(255,231,163,.15)}
+.streak b{font-weight:900;color:#ffe7a3}
+.flame{width:15px;height:15px;flex:none;transform-origin:50% 90%;animation:flicker 2.4s ease-in-out infinite}
+@keyframes flicker{0%,100%{transform:scale(1) rotate(0)}30%{transform:scale(1.06,.96) rotate(-2deg)}60%{transform:scale(.97,1.05) rotate(2deg)}}
+.streak.grew{animation:streakPop .9s cubic-bezier(.2,.9,.3,1.4) .3s both}
+@keyframes streakPop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:none}}
+.streakline{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-size:14px;color:var(--muted)}
+.streakline .flame{width:18px;height:18px} .streakline b{color:#f7dc94}
+html.light .streak{color:#8a5a12;background:linear-gradient(180deg,rgba(242,176,73,.22),rgba(232,116,59,.12))} html.light .streak b, html.light .streakline b{color:#8a5a12}
+@media (prefers-reduced-motion:reduce){.flame,.streak.grew{animation:none}}
+
+/* Reddit: the button for a notification when each new daily is posted (reddit/client/reddit-inline.js) */
+.btn.notifybtn.on{border-color:var(--line);color:var(--text);background:var(--panel-solid);box-shadow:none}   /* on: a plain button (only "off" is highlighted) */
+
+/* a smooth start (js/main.js: revealWhenReady): the game hidden until it's ready, then faded in; a small spinner only if
+   that takes a moment; and shown after 4 seconds whatever happens */
+html:not(.ready) .app, html:not(.ready) #modalRoot, html:not(.ready) #coach{opacity:0;animation:bootShow 0s linear 4s forwards}
+html.ready .app, html.ready #modalRoot, html.ready #coach{animation:bootIn .28s ease-out}
+@keyframes bootShow{to{opacity:1}}
+@keyframes bootIn{from{opacity:0}to{opacity:1}}
+html:not(.ready) body::after{content:"";position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;
+  border:2px solid rgba(245,217,140,.14);border-top-color:rgba(245,217,140,.6);opacity:0;pointer-events:none;
+  animation:bootSpin .9s linear infinite, bootLoader .3s ease .6s forwards, bootLoaderOut 0s linear 4s forwards}
+@keyframes bootSpin{to{transform:rotate(360deg)}}
+@keyframes bootLoader{to{opacity:1}}
+@keyframes bootLoaderOut{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){html.ready .app, html.ready #modalRoot{animation:none}}
+
+/* the run's best hand on the run-over page (drawn as on the leaderboard) */
+.ro-besthand{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0 4px}

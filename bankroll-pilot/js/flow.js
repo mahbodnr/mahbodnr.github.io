@@ -8,6 +8,7 @@ function newSet(){
   S.swapTen = null; S.swapCard = null; S.result = null; S.pendingCharged = false; S.swapRefund = false; ui.armed = null;
   if (S.coins < 1) return gameOver('You have no coins left to bet.', { cause:'broke' });
   if (S.deck.length < 5) return deckOut();
+  keepBestHand();
   for (let i = 0; i < 5; i++) S.hand.push(S.deck.pop());
   S.faceDown = [S.hand[3].id, S.hand[4].id];
   S.jokerSeen = S.hand.slice(0, 3).filter(isJoker).map(c => c.id);
@@ -19,25 +20,36 @@ function newSet(){
 function deckOut(){
   S.throwaway.push(...S.deck); S.deck = [];
   const price = levelPrice(lvl());
-  if (S.coins >= price){ S.phase = 'reshuffle'; ui.modal = 'reshuffle'; sfx('win'); }
-  else gameOver(`You finished level ${lvl()}, but reaching level ${lvl() + 1} costs ${fmt(price)} coins and you have ${fmt(S.coins)}.`,
+  if (S.coins >= price){ keepBestHand(); S.phase = 'reshuffle'; ui.modal = 'reshuffle'; sfx('win'); }
+  else gameOver(`You finished level ${lvl()}, but level ${lvl() + 1} needs ${fmt(price)} coins and you have ${fmt(S.coins)}.`,
     { cause:'level', price, have:S.coins });
 }
 
 function reshuffle(){
   const price = levelPrice(lvl());
   if (S.phase !== 'reshuffle' || S.coins < price) return;
-  coinChange(-price, 'level price'); S.throwaway = []; S.discard = [];
+  S.throwaway = []; S.discard = [];                   // (the goal is reached, not paid: the coins stay)
   S.level = lvl() + 1; S.deck = makeDeck(); S.stats.shuffles = S.level;
   ui.levelUp = true; ui.shuffleFx = true; buzz([30, 40, 30]); sfx('shuffle');
   ui.say = `Level ${S.level}. The deck has been reshuffled.`;
   applyPrefs(); // a new level can unlock card packs and felts
   reportProgress();
-  ui.modal = null; sfx('coin'); newSet();
+  ui.modal = null; newSet();                          // (no coin sound: nothing is paid)
   if (typeof checkUnlocks === 'function') checkUnlocks();   // announce any card pack or felt this level unlocked
 }
 
+// the last cash-out's hand becomes the run's biggest multiplier once the run goes on past it
+function keepBestHand(){
+  const b = S.bestCandidate; S.bestCandidate = null;
+  if (b && b.mult > (S.stats.bestMult || 0)){
+    S.stats.bestMult = b.mult; S.bestHand = b;
+    if (typeof currentPack === 'function') b.pack = currentPack();          // the deck it was played with (the boards show it)
+    reportProgress();                                                        // post it to the boards now
+  }
+}
+
 function gameOver(reason, extra){
+  if (!(extra && extra.won)) S.bestCandidate = null;   // the hand that ended the run doesn't count as its biggest multiplier (unless it won it)
   S.phase = 'over'; S.over = { reason, ...(extra || {}) }; ui.modal = 'over';
   // save the best record across runs
   const st = S.stats, rec = Object.assign({ level:0, biggestWin:0, biggestLoss:0, peak:0, bestPayout:0, hands:0, runs:0 }, prefs.record || {});
@@ -50,6 +62,14 @@ function gameOver(reason, extra){
   sfx('lose');
   ui.say = `Run over at level ${run.level}. ${reason}`;
   reportProgress(true);
+}
+
+// a new player's first hand is over: the Tutorial button goes. If the hand lost (or ended the run), the tutorial is
+// offered on a screen of its own first; skipping it goes on to the hand's result or the run-over screen (ui.tutNext).
+function firstHandOver(res){
+  if (S.intro || !prefs.tutHint) return;
+  prefs.tutHint = false; store(PREF_KEY, prefs);
+  if (res.net < 0 && !prefs.tutDone){ ui.tutNext = ui.modal; ui.modal = 'tutOffer'; }
 }
 
 function throwAway(){
@@ -65,7 +85,7 @@ function deal(){
   const bet = Math.max(1, Math.min(S.betInput, S.coins));
   S.handStart = S.coins; S.handLedger = {};
   S.bet = bet; S.lastBet = bet; coinChange(-bet, 'bet');
-  S.debt += Math.ceil(bet / 2); S.cardSteps = [];   // PILOT: half a bet to deal (rounded up)
+  S.debt += debtAt(0, bet); S.cardSteps = [];        // (pilot: nothing to deal below level 3; see debtAt)
   S.faceDown.forEach(id => ui.flips.add(id)); S.faceDown = [];
   S.hand.forEach(c => { if (isJoker(c) && !S.jokerSeen.includes(c.id)) S.jokerSeen.push(c.id); });
   S.stats.sets++; S.phase = 'idle';
@@ -73,17 +93,21 @@ function deal(){
   drawNext();
 }
 
-// waive: upkeep already covered this deal (a 5 bought this turn)
 // Deals until a card lands in the center: Jokers and cards that fill an open seat go straight
-// to the hand, and dealing carries on. waive: upkeep already covered for the first card (a power-up just bought)
+// to the hand, and dealing carries on. waive: a power-up was just bought; its price covers its upkeep for this deal
 function drawNext(waive, why){
   if (S.phase !== 'idle') return;
   let first = true;
   ui.armed = null;
   while (S.deck.length){
-    const up = Math.max(0, upkeep() - (first ? (waive || 0) : 0));
+    // each power-up pays its current upkeep, which then doubles. Buying a power-up (waive) always deals: the cards its
+    // purchase deals cost no upkeep for any power-up, so the new one can be used on them (an Extra seat, or a Joker,
+    // deals a card into the hand before the next one reaches the center). The card after that pays upkeep as usual.
+    const charges = S.powerups.map(p => waive ? 0 : upkeepOf(p));
+    const up = charges.reduce((a, b) => a + b, 0);
     if (S.coins < up) break;
     coinChange(-up, 'upkeep');
+    S.powerups.forEach((p, i) => { if (charges[i]) p.paid = (p.paid || 0) + 1; });
     const c = S.deck.pop();
     ui.seen.add(c.id);
     if (isJoker(c)){
@@ -119,15 +143,20 @@ function coinChange(d, label, cat){
   if (S.handLedger){ const k = cat || label; S.handLedger[k] = (S.handLedger[k] || 0) + d; }
   (ui.coinEv = ui.coinEv || []).push({ d, label });
 }
-/* Debt: dealing costs half a bet, rounded up (PILOT; main: one bet), added to the debt, and each card dealt into a full hand
+/* Debt: dealing costs half a bet, rounded up, added to the debt, and each card dealt into a full hand
    raises the debt from cards ×1.5, rounded to whole coins (at least +1): the 1st card adds 1 bet, then the card
    debt goes ×1.5 each time. With a bet of 1: 1 → 2 → 3 → 5 → 8 → 12 → 18 …; with 10: 10 → 15 → 23 → 35 → 53 …
    Each card's charge is remembered (S.cardSteps), so refunding a card returns exactly what it added. */
 const cardDebtNow = () => (S.cardSteps || []).reduce((a, b) => a + b, 0);
-const nextCardCost = () => { const cd = cardDebtNow(); return cd > 0 ? Math.max(1, Math.round(cd * 1.5) - cd) : S.bet; };
+/* Pilot rules: a hand's cost, in bets, once k cards have been dealt into it: (start − 1) + 1.5^(k−1), where the start is
+   ×1 at level 1 and 0.5 more each level, up to ×5 (level 9 on). The debt is that cost minus the bet (already paid),
+   rounded up to whole coins, and each card adds the difference: the multiplier is exact, the coins are rounded up. */
+const startMult = () => Math.min(5, 1 + 0.5 * (lvl() - 1));
+const debtAt = (k, bet) => Math.max(0, Math.ceil(((startMult() - 1) + (k > 0 ? Math.pow(1.5, k - 1) : 0)) * bet - 1e-9) - bet);
+const nextCardCost = () => { const k = (S.cardSteps || []).length; return debtAt(k + 1, S.bet) - debtAt(k, S.bet); };
 function chargeCard(){ const inc = nextCardCost(); (S.cardSteps = S.cardSteps || []).push(inc); S.debt += inc; S.stats.discards++; return inc; }
 // undo the most recent card's charge (a fresh card used as a power-up or for the 10 take-back)
-function refundCard(){ const inc = (S.cardSteps || []).pop(); if (!inc) return; S.debt -= inc; S.stats.discards--; }
+function refundCard(){ const inc = (S.cardSteps || []).pop(); if (inc === undefined) return; S.debt -= inc; S.stats.discards--; }
 function canDraw(){ return S.deck.length > 0 && S.coins >= upkeep(); }
 
 
@@ -159,11 +188,12 @@ function usePower(){
   const p = POWER[S.pending.rank]; if (!p) return;
   const cost = powerCost(S.pending.rank); if (S.coins < cost) return;
   if (p.type === '2' && S.powerups.some(x => x.type === '2')) return; // Two-tone doesn't stack
+  if (p.type === '5' && !S.deck.length) return;                         // an Extra seat needs a card to fill it: none left
   if (S.pendingCharged) refundCard(); S.pendingCharged = false;
   coinChange(-cost, 'power-up'); S.powerups.push({ card:S.pending, type:p.type }); S.pending = null; S.phase = 'idle'; ui.armed = null;
   sfx('power');
   ui.say = `${p.name} active.`;
-  // buying a power-up deals the next card right away; the purchase price covers that power-up's upkeep for this card
+  // buying a power-up deals the next card right away, whatever the upkeep: the purchase pays for that deal
   drawNext(cost, p.type === '5' ? 'five' : null);
 }
 
@@ -241,18 +271,21 @@ function cashOut(force){
   if (!force && S.coins + payout - S.debt < 0){ ui.modal = 'bust'; return; }
   ui.modal = null;
   const before = S.coins;
-  const total = S.coins + payout - S.debt;
+  let total = S.coins + payout - S.debt;
+  // past the largest number the game can hold (about 1.8e308) a win is infinite: the bank is broken (see below)
+  if (Number.isNaN(total) && payout === Infinity) total = Infinity;
   const res = { hand:S.hand.slice(), powerups:S.powerups.slice(), ev, bet:S.bet, payout, debt:S.debt, before, total, deckLeft:S.deck.length,
     start: S.handStart ?? (before + S.bet), discards: S.bet ? Math.round(S.debt / S.bet) : 0, handNo: S.stats.sets };
   if (S.pending) S.throwaway.push(S.pending);
   S.throwaway.push(...S.hand, ...S.powerups.map(p => p.card), ...S.discard);
   S.hand = []; S.powerups = []; S.discard = []; S.pending = null;
   S.stats.cashouts++;
-  // the biggest multiplier this run, with the hand that made it (shown on the leaderboard)
-  if (ev.mult > (S.stats.bestMult || 0)){
-    S.stats.bestMult = ev.mult;
-    S.bestHand = { cards:res.hand.map(c => [c.rank, c.suit]), labels:ev.combos.map(c => c.label), mult:ev.mult, bet:res.bet, hand:res.handNo, level:lvl() };
-  }
+  // the biggest multiplier this run, with the hand that made it (shown on the leaderboard). It only counts once the
+  // run carries on after it (see keepBestHand): a hand that busts, or ends the run right after, is not a record.
+  S.bestCandidate = ev.mult > (S.stats.bestMult || 0)
+    ? { cards:res.hand.map(c => [c.rank, c.suit]), powers:res.powerups.map(p => [p.card.rank, p.card.suit, p.type]),   // the power-ups that played a part
+        labels:ev.combos.map(c => c.label), mult:ev.mult, bet:res.bet, hand:res.handNo, level:lvl() }
+    : null;
   coinChange(payout, 'payout'); coinChange(-S.debt, 'debt');
   res.ledger = Object.assign({}, S.handLedger || { bet:-res.bet, payout, debt:-res.debt });
   S.runLedger = S.runLedger || {};
@@ -261,15 +294,27 @@ function cashOut(force){
   if (res.net > 0) S.stats.biggestWin = Math.max(S.stats.biggestWin || 0, res.net);
   if (res.net < 0) S.stats.biggestLoss = Math.max(S.stats.biggestLoss || 0, -res.net);
   recordHand(res, S.coins);
+  // Infinity: the coins can't be counted any more. The level is won and the run ends there, a win.
+  if (!(S.coins < Infinity) || total === Infinity){
+    S.coins = Infinity; S.debt = 0; res.net = Infinity;
+    S.stats.peak = Infinity; S.stats.biggestWin = Infinity; S.stats.bestPayout = Math.max(S.stats.bestPayout || 0, payout);
+    S.infinite = true;
+    keepBestHand();                       // the hand that broke the bank counts: the run is won, not lost
+    ui.celebrate = true; buzz([25, 40, 25, 40, 60, 40, 120]);
+    gameOver('Your coins went past anything that can be counted: infinity. The bank is broken.', { res, cause:'infinite', won:true });
+    return firstHandOver(res);
+  }
   if (total < 0){
     S.debt = 0; ui.shake = true; buzz([80, 50, 120]);
-    return gameOver(`Your coins plus the payout (${fmt(before + payout)}) couldn’t cover a debt of ${fmt(res.debt)}.`,
+    gameOver(`Your coins plus the payout (${fmt(before + payout)}) couldn’t cover a debt of ${fmt(res.debt)}.`,
       { res, cause:'bust', need:res.debt, have:before + payout });
+    return firstHandOver(res);
   }
   S.debt = 0;
   S.stats.bestPayout = Math.max(S.stats.bestPayout, payout);
   S.stats.peak = Math.max(S.stats.peak, S.coins);
   S.result = res; S.phase = 'result'; ui.modal = 'result';
+  firstHandOver(res);
   sfx(payout > res.debt ? 'win' : payout > 0 ? 'coin' : 'lose');
   if (ev.mult >= 10){ ui.celebrate = true; buzz([25, 40, 25, 40, 60]); } else if (res.net > 0) buzz(30);
   reportProgress();
