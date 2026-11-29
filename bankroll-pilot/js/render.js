@@ -722,7 +722,7 @@ function helpHTML(){
     <h3>A hand</h3>
     <ul>
       <li>5 cards: 3 up, 2 down. <b>Throw away</b> is free before you bet.</li>
-      <li>Bet and <b>Deal</b>. A hand's cost follows Fibonacci: ×1, ×2, ×3, ×5, ×8, ×13 … the bet, one step per card dealt into a full hand. Each level adds ×0.5 to every step (level 2: ×1.5, ×2.5, ×3.5, ×5.5 …). Coins are rounded up.</li>
+      <li>Bet and <b>Deal</b>. A hand's cost follows Fibonacci: ×1, ×2, ×3, ×5, ×8, ×13 … the bet, one step per card dealt into a full hand. Later levels add to every step: +1 at levels 2–3 (×2, ×3, ×4, ×6 …), +2 at levels 4–5, and so on. Coins are rounded up.</li>
       <li>Tap or drag a hand card to swap it with the center card (free). <b>Discard</b> deals the next one.</li>
       <li><b>Cash out</b>: bet × multiplier − debt. Below zero ends the run.</li>
     </ul>

@@ -149,10 +149,10 @@ function coinChange(d, label, cat){
    Each card's charge is remembered (S.cardSteps), so refunding a card returns exactly what it added. */
 const cardDebtNow = () => (S.cardSteps || []).reduce((a, b) => a + b, 0);
 /* Pilot rules (Fibonacci): a hand's cost, in bets, once k cards have been dealt into it is (start − 1) + Fib(k), with
-   Fib = 1, 2, 3, 5, 8, 13 … and the start ×1 at level 1, 0.5 more each level, no cap (level 1: ×1, ×2, ×3, ×5, ×8 …;
-   level 2: ×1.5, ×2.5, ×3.5, ×5.5 …). The debt is that cost minus the bet (already paid), rounded up to whole coins,
+   Fib = 1, 2, 3, 5, 8, 13 … and the start ×1 at level 1, ×2 at levels 2–3, ×3 at levels 4–5 … one more every two
+   levels, no cap (level 1: ×1, ×2, ×3, ×5, ×8 …; levels 2–3: ×2, ×3, ×4, ×6, ×9 …). The debt is that cost minus the bet (already paid), rounded up to whole coins,
    and each card adds the difference: the multiplier is exact, the coins are rounded up. */
-const startMult = () => 1 + 0.5 * (lvl() - 1);
+const startMult = () => 1 + Math.floor(lvl() / 2);   // ×1, ×2, ×2, ×3, ×3, ×4, ×4 … by level
 const fibAt = k => { let a = 1, b = 2; if (k <= 0) return 0; if (k === 1) return 1; for (let i = 2; i < k; i++){ const c = a + b; a = b; b = c; } return b; };
 const debtAt = (k, bet) => Math.max(0, Math.ceil(((startMult() - 1) + fibAt(k)) * bet - 1e-9) - bet);
 const nextCardCost = () => { const k = (S.cardSteps || []).length; return debtAt(k + 1, S.bet) - debtAt(k, S.bet); };
