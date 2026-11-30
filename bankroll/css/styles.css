@@ -1056,7 +1056,7 @@ html.speed-fast [data-act="restartNow"]::after{animation-duration:.8s !important
   :root{--chrome:250px;--uw:12vw;--umax:150px}
   .app{grid-template-columns:minmax(0,1fr) clamp(300px,34vw,400px);row-gap:10px}
   .brand{font-size:24px}
-  .iconbtn{width:36px;height:36px} .iconbtn svg{width:17px;height:17px}
+  .iconbtn{width:36px;height:36px} .iconbtn svg{width:17px;height:17px} .iconbtns{gap:4px}   /* (five buttons fit the side column at its narrowest) */
   .stat{padding:6px 10px 7px} .stat .v{--fs:21px} .stat .k{font-size:10px}
   .ro-mult{font-size:34px} .value{min-height:40px}
   .btn{min-height:50px;font-size:16px}

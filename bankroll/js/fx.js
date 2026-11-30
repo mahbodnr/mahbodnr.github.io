@@ -74,24 +74,33 @@ function fitScreen(){
 fitScreen();
 window.addEventListener('resize', fitScreen);
 
-/* Phones held upright: the cards are sized from the room the rest of the game takes (--chrome in styles.css, an
+/* Every screen the game isn't zoomed on (phones, tablets, small windows, Reddit's views): the cards are sized from the room the rest of the game takes (--chrome in styles.css, an
    estimate). If the page still comes out taller than what's on screen (a small phone, a longer label, Telegram's own
    bars), the cards shrink by the difference (--chrome-add), so there's never anything to scroll to. It only ever
    shrinks for a given screen size, so the cards don't change back and forth during a hand. */
 let fitKey = '', fitAdd = 0;
 function fitHeight(){
   const r = document.documentElement;
-  if (ZK > 1 || r.classList.contains('rinline') || innerWidth >= 700 || innerHeight < innerWidth) return;
+  if (ZK > 1) return;                               // (big screens are zoomed to fit instead: fitScreen)
   const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app;
   const vh = Math.round((tg && tg.viewportStableHeight) || innerHeight), key = innerWidth + 'x' + vh;
   if (key !== fitKey){ fitKey = key; fitAdd = 0; r.style.removeProperty('--chrome-add'); }
+  const app = document.querySelector('.app'); if (!app) return;
   for (let i = 0; i < 4; i++){
-    const over = document.scrollingElement.scrollHeight - vh;
-    if (over <= 1 || fitAdd >= 400) break;
+    // the game's laid-out height (cards flying in while they're dealt don't count: transforms don't change it)
+    const over = Math.ceil(app.getBoundingClientRect().bottom - vh);     // (its own box, to the fraction of a pixel)
+    if (over <= 0 || fitAdd >= 400) break;
     fitAdd += Math.ceil(over); r.style.setProperty('--chrome-add', fitAdd + 'px');
   }
 }
 window.addEventListener('resize', () => { if (typeof S !== 'undefined' && S) fitHeight(); });
+// …and whenever the game's content changes height by itself (a bar that appears once something has loaded, fonts)
+if (typeof ResizeObserver === 'function'){
+  let fitQueued = false;
+  const fitSoon = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; if (typeof S !== 'undefined' && S) fitHeight(); }); };
+  const watchApp = () => { const app = document.querySelector('.app'); if (app) new ResizeObserver(fitSoon).observe(app); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchApp); else watchApp();
+}
 
 function floatDelta(id, text, cls, shake){
   const el = $(id); if (!el) return;
