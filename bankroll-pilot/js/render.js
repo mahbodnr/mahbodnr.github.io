@@ -132,11 +132,11 @@ function nextMultTag(){
   if (!n) return '';
   return `<span class="bd-next" title="After the next card">next ×${multTxt(costMultOf(k0 + n, 0, S.bet))}</span>`;
 }
-// what keeping the power-ups takes from the coins on the next card: shown by the coins
+// what keeping the power-ups takes from the coins on the next card: shown on the power-up tray
 function rentTag(){
   const up = S.powerups.length && ['decide', 'idle'].includes(S.phase) && S.deck.length ? upkeep() : 0;
   if (!up) return '';
-  return `<span class="rent-tag ${S.coins < up ? 'short' : ''}" title="Power-up upkeep: taken from your coins with the next card">−${fmtShort(up)} power-up upkeep</span>`;
+  return `<span class="rent-tag ${S.coins < up ? 'short' : ''}" title="What keeping your power-ups costs: taken from your coins with the next card">Upkeep cost −${fmtShort(up)}</span>`;
 }
 function betStats(){
   const pending = S.phase === 'bet';
@@ -157,7 +157,7 @@ function betStats(){
 function renderLedger(){
   const ev = S.phase === 'bet' ? null : evaluate(S.hand, S.powerups);
   setHTML($('ledger'), `
-    <div class="stat" id="st-coins" title="${fmt(S.coins)} coins"><div class="k">Coins</div>${rentTag()}<div class="v ${fitCls(fmtFit(S.coins) + 'cc')}">${coin}<span class="num">${fmtFit(S.coins)}</span></div></div>
+    <div class="stat" id="st-coins" title="${fmt(S.coins)} coins"><div class="k">Coins</div><div class="v ${fitCls(fmtFit(S.coins) + 'cc')}">${coin}<span class="num">${fmtFit(S.coins)}</span></div></div>
     ${betStats()}`);
   // The level bar: this level's medallion, the coins filling toward the next level's price, and the next level's
   // medallion, locked until the coins cover its price (then the lock opens). A thin strip under the coins shows how
@@ -270,10 +270,10 @@ function renderPowers(){
     // each copy pays price × 2^(cards kept + 1); several copies add up, e.g. kept 5 and 1 → ×64 + ×4 = ×68
     const ks = group.map(p => p.paid || 0).sort((a, b) => b - a), mult = now / powerCost(r);
     const keptTxt = n === 1 ? (ks[0] ? `kept ${ks[0]}` : 'new') : `kept ${ks.slice(0, 3).join(', ')}${n > 3 ? '…' : ''}`;
-    const keptTip = n === 1 ? `Kept for ${ks[0]} card${ks[0] === 1 ? '' : 's'}: its upkeep is ${fmt(mult)}× its price (${fmt(powerCost(r))})`
-      : `${n} copies, kept for ${ks.join(', ')} cards: their upkeep is ${fmt(mult)}× the price (${fmt(powerCost(r))}) in all`;
+    const keptTip = n === 1 ? `Kept for ${ks[0]} card${ks[0] === 1 ? '' : 's'}: its upkeep cost is ${fmt(mult)}× its price (${fmt(powerCost(r))})`
+      : `${n} copies, kept for ${ks.join(', ')} cards: their upkeep cost is ${fmt(mult)}× the price (${fmt(powerCost(r))}) in all`;
     return `<div class="pu pu-${t} h${heat} ${n > (prev[t] || 0) ? 'pop' : ''}" data-type="${t}" data-tip="${t}" role="group"
-        aria-label="${P.name}${n > 1 ? ` ×${n}` : ''} from ${group.map(p => cardName(p.card)).join(', ')}: ${PU_EFF(t, n)}. Power-up upkeep ${now} on the next card, then it doubles.">
+        aria-label="${P.name}${n > 1 ? ` ×${n}` : ''} from ${group.map(p => cardName(p.card)).join(', ')}: ${PU_EFF(t, n)}. Upkeep cost ${now} on the next card, then it doubles.">
       <div class="pu-cards" style="--k:${Math.min(3, n)}">${cards}${puEmblem(t, n)}</div>
       <div class="pu-body">
         <div class="pu-name">${puName(t, P)}${n > 1 ? `<span class="pu-n">×${n}</span>` : ''}</div>
@@ -281,9 +281,9 @@ function renderPowers(){
         <div class="pu-cost"><div class="pu-up h${heat} ${rose ? 'rise' : ''}"><span class="pu-now ${fitCls(fmtShort(now))}">${coin}${fmtShort(now)}</span></div>
           <div class="pu-kept">${keptTxt} · <b>×${fmtShort(mult)}</b></div></div>
       </div>
-      <button class="x" data-act="release" data-type="${t}" ${can ? '' : 'disabled'} aria-label="Release one ${P.name}" title="Release one (stop paying its upkeep)">✕</button></div>`;
+      <button class="x" data-act="release" data-type="${t}" ${can ? '' : 'disabled'} aria-label="Release one ${P.name}" title="Release one (stop paying its upkeep cost)">✕</button></div>`;
   });
-  setHTML(el, `<div class="ptitle">Power-ups</div><div class="pslots">${slots.join('')}</div>`);
+  setHTML(el, `<div class="ptitle">Power-ups</div><div class="pslots">${slots.join('')}</div>${rentTag()}`);
   ui.pupPrev = Object.assign(counts, costs);
 }
 
@@ -397,9 +397,9 @@ function renderDock(){
       // card if it's dealt into a full hand (each card's charge is the card debt so far ×1.5)
       const k0 = (S.cardSteps || []).length, n = (!S.pendingCharged ? 1 : 0) + (more && full ? 1 : 0);
       const charge = debtAt(k0 + n, S.bet) - debtAt(k0, S.bet);
-      // only the debt here: where it takes the hand's cost shows in the cost box (next ×…), the power-up upkeep by the coins
+      // only the debt here: where it takes the hand's cost shows in the cost box (next ×…), the upkeep cost on the power-up tray
       const discCost = [charge ? `+${fmtFit(charge)} debt` : '',
-        !more && S.deck.length && S.coins < up ? `need ${fmtFit(up)} for power-up upkeep` : '', !more && !S.deck.length ? 'deck empty' : ''].filter(Boolean).join(' · ');
+        !more && S.deck.length && S.coins < up ? `need ${fmtFit(up)} for the upkeep cost` : '', !more && !S.deck.length ? 'deck empty' : ''].filter(Boolean).join(' · ');
       let btns = '';
       btns += `<button class="btn warn grow" data-act="discard">${ico('discard')}${bl('Discard', discCost)}${kbd('D')}</button>`;
       if (P){
@@ -418,10 +418,10 @@ function renderDock(){
     case 'idle': {
       const up = upkeep(), dl = S.deck.length;
       const short = dl > 0 && S.coins < up;
-      const why = short ? `need ${fmtFit(up)} for power-up upkeep` : '';
+      const why = short ? `need ${fmtFit(up)} for the upkeep cost` : '';
       const nextCost = S.hand.length >= cap ? `+${fmtFit(nextCardCost())} debt` : '';
       // can't pay upkeep: Deal stays pressable and answers with a shake (see input.js) and this note
-      rows = (short ? `<div class="callout" id="upkeepNote" role="alert"><b>Not enough coins for power-up upkeep (${fmtFit(up)}).</b> Release a power-up (✕) or cash out.</div>` : '') + `<div class="row">
+      rows = (short ? `<div class="callout" id="upkeepNote" role="alert"><b>Not enough coins for the upkeep cost (${fmtFit(up)}).</b> Release a power-up (✕) or cash out.</div>` : '') + `<div class="row">
         <button class="btn gold grow ${short ? 'blocked' : ''}" data-act="next" ${!dl ? 'disabled' : ''}>${ico('next')}${bl(dl ? 'Next card' : 'Deck empty', why || (dl ? nextCost : ''))}${kbd('N')}</button>
         ${cashBtn()}</div>`;
       break;
@@ -588,7 +588,7 @@ function handBody(r){
   const lines = [
     { k:'Payout', v: r.payout, show:true },
     { k:'Debt', v: (L.debt ?? -r.debt) + (L.bet ?? -r.bet), show:true },   // (the bet counts as part of the debt)
-    { k:'Power-up upkeep', v: L.upkeep || 0 },
+    { k:'Upkeep cost', v: L.upkeep || 0 },
     { k:'Power-ups', v: L['power-up'] || 0 },
     { k:'10-swap', v: L['10 swap'] || 0 },
   ].filter(l => l.show || l.v);
@@ -753,7 +753,7 @@ function helpHTML(){
       ${exHand('5C', [0])}<span>Extra seat<small>+1 seat</small></span><b class="cost">${coin}${fmtFit(powerCost(5))}</b>
       ${exHand('10D', [0])}<span>Take back<small>any card from the discard pile</small></span><b class="cost">${coin}${fmtFit(swapCost())}</b>
     </div>
-    <p>Keeping a power-up costs <b>power-up upkeep</b> on every new card, taken from your coins: <b>double its price</b>, then doubling again with each card (2×, 4×, 8× …). ✕ releases one. Their prices, and the 10's fee, go up <b>×10 each level</b>${lvl() > 1 ? ` (shown for level ${lvl()})` : ''}.</p>
+    <p>Keeping a power-up costs an <b>upkeep cost</b> on every new card, taken from your coins: <b>double its price</b>, then doubling again with each card (2×, 4×, 8× …). ✕ releases one. Their prices, and the 10's fee, go up <b>×10 each level</b>${lvl() > 1 ? ` (shown for level ${lvl()})` : ''}.</p>
     <h3>Levels</h3>
     <p>Each level has a goal: when the deck runs out, have at least that many coins to reshuffle into the next level (you keep them), or the run ends. Each goal is the last one ×10, then ×20, ×30 … (100, 1,000, 20,000, 600,000 …).</p>
     <div class="actions"><button class="btn" data-act="replayTutorial">Introduction</button><button class="btn gold" data-act="close">Got it</button></div>`;
@@ -790,7 +790,7 @@ function render(){
     const dd = handCost() - (ui.prev.cost ?? 0);
     if (dd) floatDelta('st-debt', (dd > 0 ? '+' : '−') + fmtFit(Math.abs(dd)), dd > 0 ? 'debt-up' : 'debt-down', 'still');   // (the box itself never shakes)
     (ui.coinEv || []).forEach((e, i) => setTimeout(() =>
-      floatDelta('st-coins', (e.d > 0 ? '+' : '−') + fmtFit(Math.abs(e.d)) + ' ' + (e.label === 'upkeep' ? 'power-up upkeep' : e.label), e.d > 0 ? 'coin-up' : 'coin-down', e.d > 0 ? 'bump' : 'hit'), i * 380));
+      floatDelta('st-coins', (e.d > 0 ? '+' : '−') + fmtFit(Math.abs(e.d)) + ' ' + (e.label === 'upkeep' ? 'upkeep cost' : e.label), e.d > 0 ? 'coin-up' : 'coin-down', e.d > 0 ? 'bump' : 'hit'), i * 380));
   }
   ui.prev = { debt:S.debt, cost:handCost(), coins:S.coins }; ui.coinEv = [];
   // a power-up just bought: its card flies into the new chip first; the cards its purchase dealt follow
