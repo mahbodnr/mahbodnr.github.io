@@ -61,7 +61,7 @@ function mergeSlot(cur, p){
 }
 // documents written before seeded runs were tracked: nearly all of those runs were fresh shuffles, so they count as both
 function readDoc(r){
-  if (r.rules !== RULES) return null;            // written under older rules: off the boards
+  if (!(r.rules >= RULES_FLOOR)) return null;    // written under rules no longer on the boards
   if (r.all) return r;
   const ever = { level:r.level || 1, peak:r.peak || 0, biggestWin:r.biggestWin || 0, hand:null };
   const slots = { ever, today:{ level:r.dayLevel || 1, peak:r.dayPeak || 0, biggestWin:r.dayWin || 0, hand:null } };
@@ -350,7 +350,7 @@ const supabaseBackend = {
     if (!LB.signedIn && !LB.anon) return 'not_signed_in';
     if (!p.official) return 'unofficial';
     try {
-      const { data, error } = await this.client.functions.invoke('bankroll-verify', { body:{ run_id:p.runId, moves:p.moves, pack:p.pack } });
+      const { data, error } = await this.client.functions.invoke('bankroll-verify', { body:{ run_id:p.runId, moves:p.moves, pack:p.pack, rules:p.rules } });
       if (error){
         const res = error.context, status = res && res.status;
         let code = '';
@@ -439,7 +439,7 @@ async function initLeaderboardSteps(){
 const officialPossible = () => !!(LB.backend && LB.backend.startRun && (LB.signedIn || LB.anon));
 const isFresh = () => !!S && !S.official && Array.isArray(S.log) && S.log.length === 0 && S.phase === 'bet' && !(S.stats.cashouts > 0);
 function useServerRun(run){
-  newGame(run.seed);
+  newGame(run.seed, run.rules);                      // (a run carries on under the rules it started with)
   S.seedChosen = !!run.seeded;
   S.official = { runId:run.run_id, seeded:!!run.seeded };
   S.runId = run.run_id;
@@ -519,7 +519,7 @@ function rebuildRun(x){
   try {
     MUTE.forEach(n => { window[n] = () => {}; });
     S = null;
-    useServerRun({ run_id:x.run_id, seed:x.seed, seeded:x.seeded, challenge:x.challenge || null });
+    useServerRun({ run_id:x.run_id, seed:x.seed, seeded:x.seeded, challenge:x.challenge || null, rules:x.rules });
     x.moves.forEach(m => { if (Array.isArray(m) && typeof m[0] === 'string') act(m[0], m[1]); });
     built = S;
   } catch(e){ built = null; }
@@ -603,7 +603,7 @@ function reportProgress(finished, leaving){
   const p = { runId:S.runId, seed:S.seed, seeded:!!S.seedChosen, official:!!S.official, level:lvl(), peak:S.stats.peak || 0,
     biggestWin:S.stats.biggestWin || 0, bestPayout:S.stats.bestPayout || 0, bestMult:S.stats.bestMult || 0, hands:S.stats.cashouts || 0,
     hand:S.bestHand || null, finished:!!finished || S.phase === 'over', challenge:S.challenge || null,
-    pack:(S.bestHand && S.bestHand.pack) || currentPack() };                  // the deck the best hand was played with
+    pack:(S.bestHand && S.bestHand.pack) || currentPack(), rules:S.rules || RULES };                  // the deck the best hand was played with
   const last = S.lbSent || {};
   if (last.runId === p.runId && last.finished) return;
   if (LB.kind === 'supabase'){ if (last.runId === p.runId && !p.finished && last.moves === S.log.length) return; }   // every hand is recorded

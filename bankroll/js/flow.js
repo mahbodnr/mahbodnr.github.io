@@ -85,7 +85,7 @@ function deal(){
   const bet = Math.max(1, Math.min(S.betInput, S.coins));
   S.handStart = S.coins; S.handLedger = {};
   S.bet = bet; S.lastBet = bet; coinChange(-bet, 'bet');
-  S.debt += Math.ceil(bet / 2); S.cardSteps = [];   // half a bet to deal (rounded up)
+  S.debt += fibRules() ? debtAt(0, bet) : Math.ceil(bet / 2); S.cardSteps = [];   // rules 10: half a bet to deal (rounded up)
   S.faceDown.forEach(id => ui.flips.add(id)); S.faceDown = [];
   S.hand.forEach(c => { if (isJoker(c) && !S.jokerSeen.includes(c.id)) S.jokerSeen.push(c.id); });
   S.stats.sets++; S.phase = 'idle';
@@ -148,10 +148,37 @@ function coinChange(d, label, cat){
    debt goes ×1.5 each time. With a bet of 1: 1 → 2 → 3 → 5 → 8 → 12 → 18 …; with 10: 10 → 15 → 23 → 35 → 53 …
    Each card's charge is remembered (S.cardSteps), so refunding a card returns exactly what it added. */
 const cardDebtNow = () => (S.cardSteps || []).reduce((a, b) => a + b, 0);
-const nextCardCost = () => { const cd = cardDebtNow(); return cd > 0 ? Math.max(1, Math.round(cd * 1.5) - cd) : S.bet; };
+/* Rules 11 (runs started from then on; a rules-10 run carries on under the paragraph above): a hand's cost, in bets,
+   once k cards have been dealt into it is (start − 1) + Fib(k), Fib = 1, 2, 3, 5, 8, 13 …; the start is ×1 at level 1,
+   ×2 at levels 2–3, ×3 at levels 4–6, ×4 at levels 7–10 … (n for n levels). The debt is that cost minus the bet (already
+   paid), rounded up to whole coins, and each card adds the difference: the multiplier is exact, the coins rounded up. */
+const fibRules = () => (S.rules || 0) >= 11;
+const startMultAt = L => { let n = 1; while (n * (n + 1) / 2 < L) n++; return n; };
+const startMult = () => fibRules() ? startMultAt(lvl()) : 2.5;
+const fibAt = k => { if (k <= 0) return 0; let a = 1, b = 2; if (k === 1) return 1; for (let i = 2; i < k; i++){ const c = a + b; a = b; b = c; } return b; };
+const debtAt = (k, bet) => Math.max(0, Math.ceil(((startMult() - 1) + fibAt(k)) * bet - 1e-9) - bet);
+const nextCardCost = () => {
+  if (fibRules()){ const k = (S.cardSteps || []).length; return debtAt(k + 1, S.bet) - debtAt(k, S.bet); }
+  const cd = cardDebtNow(); return cd > 0 ? Math.max(1, Math.round(cd * 1.5) - cd) : S.bet;
+};
+// what the next n card charges add to the debt (the Discard button and the cost box show it)
+function debtForCards(n){
+  if (fibRules()){ const k = (S.cardSteps || []).length; return debtAt(k + n, S.bet) - debtAt(k, S.bet); }
+  let cd = cardDebtNow(), add = 0;
+  for (let i = 0; i < n; i++){ const inc = cd > 0 ? Math.max(1, Math.round(cd * 1.5) - cd) : S.bet; cd += inc; add += inc; }
+  return add;
+}
+// the hand's cost multiplier with this many cards charged (power-ups and their upkeep cost stay out of it)
+function costMultOf(cards, extra, bet){
+  if (!(bet > 0)) return 0;
+  const base = fibRules() ? (startMult() - 1) + fibAt(cards) : 1.5 + (cards > 0 ? Math.pow(1.5, cards - 1) : 0);
+  return base + Math.max(0, extra) / bet;
+}
+// the debt a bet of b adds by the time the first card is dealt (the cost box's preview while the bet is chosen)
+const dealDebt = b => fibRules() ? debtAt(1, b) : Math.ceil(b / 2) + b;
 function chargeCard(){ const inc = nextCardCost(); (S.cardSteps = S.cardSteps || []).push(inc); S.debt += inc; S.stats.discards++; return inc; }
 // undo the most recent card's charge (a fresh card used as a power-up or for the 10 take-back)
-function refundCard(){ const inc = (S.cardSteps || []).pop(); if (!inc) return; S.debt -= inc; S.stats.discards--; }
+function refundCard(){ const inc = (S.cardSteps || []).pop(); if (inc === undefined) return; S.debt -= inc; S.stats.discards--; }
 function canDraw(){ return S.deck.length > 0 && S.coins >= upkeep(); }
 
 

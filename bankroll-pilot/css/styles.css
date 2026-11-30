@@ -1454,6 +1454,13 @@ html:not(.ready) body::after{content:"";position:fixed;left:50%;top:50%;width:26
   padding:0 7px;border-radius:999px;background:linear-gradient(#f5d98c,#d9ab4c);box-shadow:0 0 0 2px var(--page-3);white-space:nowrap}   /* a badge on the power-up tray's bottom edge */
 .rent-tag.short{color:#fff;background:linear-gradient(#ff8a70,#d9472f)}
 html.light .bd-next{color:#a2321f} 
+/* the level-complete screen: when the hands' starting cost goes up (rules 11) */
+.costbump{margin:12px 0 4px;padding:10px 14px;border-radius:14px;text-align:left;border:1px solid rgba(255,143,122,.5);background:rgba(150,32,20,.28)}
+.costbump b{display:block;color:#ffb4a6;font-size:14.5px}
+.costbump span{display:block;margin-top:3px;font-size:13px;line-height:1.4;color:var(--text)}
+.costbump em{font-style:normal;font-weight:800;color:#ff8a70}
+html.light .costbump{background:#fff1ed;border-color:rgba(194,65,45,.4)} html.light .costbump b, html.light .costbump em{color:#a2321f}
+/* pilot: start a run at any level with any coins (Settings) */
 .pilotform{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pilotform label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .pilotform input{flex:0 0 68px;width:68px}

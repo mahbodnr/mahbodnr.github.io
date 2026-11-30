@@ -110,10 +110,6 @@ function sortedHand(){
 // The cost's multiplier, by the rule, not from the rounded coins: 1 (the bet) + ½ (to deal) + the card debt in bets (1 for
 // the first card, then ×1.5 for each card after: 1.5, 2.25, 3.375 …). The
 // coins are rounded up (a bet of 1 costs 3, not 2.5); the multiplier stays exact (×2.5).
-function costMultOf(cards, extra, bet){
-  if (!(bet > 0)) return 0;
-  return (startMult() - 1) + fibAt(cards) + Math.max(0, extra) / bet;
-}
 const multTxt = m => !isFinite(m) ? '∞' : m >= 1e4 ? fmtFit(Math.round(m))
   : String(+m.toFixed(m < 10 ? 3 : m < 100 ? 2 : m < 1000 ? 1 : 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 // the hand now: its card charges
@@ -121,7 +117,7 @@ const costMultNow = () => costMultOf((S.cardSteps || []).length, 0, S.bet);
 const multCls = v => { const n = String(v).length; return n >= 9 ? 'm4' : n >= 7 ? 'm3' : n >= 5 ? 'm2' : n >= 4 ? 'm1' : ''; };
 // what this hand has cost so far (0 once it's cashed out)
 function handCost(){
-  if (!(S.bet > 0) || ['bet', 'result', 'over', 'reshuffle'].includes(S.phase)) return 0;   // (pilot: the debt can be 0 mid-hand)
+  if (!(S.bet > 0) || ['bet', 'result', 'over', 'reshuffle'].includes(S.phase)) return 0;   // (the debt can be 0 mid-hand on level 1)
   return S.bet + S.debt;                                            // the bet and the debt (power-ups and upkeep stay out of it)
 }
 // the cost multiplier after the next card, while one can come: shown small above the multiplier
@@ -141,15 +137,15 @@ function rentTag(){
 function betStats(){
   const pending = S.phase === 'bet';
   const b = pending ? Math.max(1, Math.min(S.betInput, S.coins)) : S.bet;
-  const debt = pending ? debtAt(1, b) : S.debt;                         // (choosing: what dealing and the first card add)
+  const debt = pending ? dealDebt(b) : S.debt;                         // (choosing: what dealing and the first card add)
   const cost = pending ? b + debt : handCost();
   const m = cost ? multTxt(pending ? costMultOf(1, 0, b) : costMultNow()) : '0', cTxt = fmtFit(cost);
-  const tip = pending ? `Dealing costs ${fmt(cost)}: the bet ${fmt(b)}, plus ${fmt(debt)} debt for the first card (level ${lvl()}: the cost starts at ×${multTxt(startMult())})`
+  const tip = pending ? `Dealing costs ${fmt(cost)}: the bet ${fmt(b)}, plus ${fmt(debt)} debt for the first card (level ${lvl()}: the cost starts at ×${multTxt(costMultOf(1, 0, b))})`
     : cost ? `This hand has cost ${fmt(cost)}: the bet ${fmt(S.bet)} and ${fmt(S.debt)} debt (power-ups and their upkeep are paid from your coins, apart). It makes money if it pays more: a multiplier over ×${m}.` : '';
   return `<div class="stat bd ${pending ? 'pending' : ''} ${cost ? '' : 'zero'}" title="${tip}">
     <div class="bd-cell ${pending ? 'pending' : ''}" id="st-bet"><div class="k">Bet</div><div class="v ${fitCls(fmtFit(b))}">${b ? fmtFit(b) : '—'}</div></div>
     <div class="bd-op">×</div>
-    <div class="bd-mult ${multCls(m)}" id="st-mult" aria-label="the hand's cost is ${m} times the bet">${m}${nextMultTag()}</div>
+    <div class="bd-mult ${multCls(m)}" id="st-mult" aria-label="the hand's cost is ${m} times the bet"><span class="bd-num">${m}</span>${nextMultTag()}</div>
     <div class="bd-op">=</div>
     <div class="bd-cell debt ${pending ? 'pending' : ''}" id="st-debt"><div class="k">Cost</div><div class="v ${fitCls(cTxt)}">${cTxt}</div></div>
   </div>`;
@@ -395,8 +391,7 @@ function renderDock(){
       // what Discard does: the next card's debt and upkeep, or that no card can come (upkeep can't be paid / deck empty)
       // what Discard adds to the debt, step by step as flow.js charges it: this card if it isn't paid for yet, then the next
       // card if it's dealt into a full hand (each card's charge is the card debt so far ×1.5)
-      const k0 = (S.cardSteps || []).length, n = (!S.pendingCharged ? 1 : 0) + (more && full ? 1 : 0);
-      const charge = debtAt(k0 + n, S.bet) - debtAt(k0, S.bet);
+      const charge = debtForCards((!S.pendingCharged ? 1 : 0) + (more && full ? 1 : 0));
       // only the debt here: where it takes the hand's cost shows in the cost box (next ×…), the upkeep cost on the power-up tray
       const discCost = [charge ? `+${fmtFit(charge)} debt` : '',
         !more && S.deck.length && S.coins < up ? `need ${fmtFit(up)} for the upkeep cost` : '', !more && !S.deck.length ? 'deck empty' : ''].filter(Boolean).join(' · ');
@@ -462,6 +457,8 @@ function renderModal(){
         <div class="lv-medal"><span>Level</span><b>${L + 1}</b></div>
       </div>
       <div class="receipt"><div><span>Goal</span><b>${fmtFit(price)} ✓</b></div><div class="tot"><span>Your coins</span><b>${fmtFit(S.coins)}</b></div></div>
+      ${fibRules() && startMultAt(L + 1) > startMultAt(L) ? `<div class="costbump"><b>Hands cost more from level ${L + 1}</b>
+        <span>A hand's cost now starts at <em>×${startMultAt(L + 1)}</em> the bet (it was ×${startMultAt(L)}), then follows Fibonacci as before: ×${startMultAt(L + 1)}, ×${startMultAt(L + 1) + 1}, ×${startMultAt(L + 1) + 2}, ×${startMultAt(L + 1) + 4} …</span></div>` : ''}
       <div class="pricebump"><div class="pb-head">Prices <b>×10</b> in level ${L + 1}</div>
         <div class="pb-list">${PU_ORDER.map(t => { const r = PU_RANK[t], now = powerCost(r);
           return `<div class="pb-item">${puEmblem(t, 1)}<span>${Object.values(POWER).find(x => x.type === t).name}</span><s>${fmtShort(now)}</s><b>${coin}${fmtShort(now * 10)}</b></div>`; }).join('')}
@@ -735,7 +732,7 @@ function helpHTML(){
     <h3>A hand</h3>
     <ul>
       <li>5 cards: 3 up, 2 down. <b>Throw away</b> is free before you bet.</li>
-      <li>Bet and <b>Deal</b>. A hand's cost follows Fibonacci: ×1, ×2, ×3, ×5, ×8, ×13 … the bet, one step per card dealt into a full hand. Later levels add to every step: +1 at levels 2–3 (×2, ×3, ×4, ×6 …), +2 at levels 4–5, and so on. Coins are rounded up.</li>
+      <li>Bet and <b>Deal</b>. A hand's cost follows Fibonacci: ×1, ×2, ×3, ×5, ×8, ×13 … the bet, one step per card dealt into a full hand. Later levels add to every step: +1 from level 2 (×2, ×3, ×4, ×6 …), +2 from level 4, +3 from level 7, +4 from level 11 … Coins are rounded up.</li>
       <li>Tap or drag a hand card to swap it with the center card (free). <b>Discard</b> deals the next one.</li>
       <li><b>Cash out</b>: bet × multiplier − debt. Below zero ends the run.</li>
     </ul>

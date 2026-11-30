@@ -33,7 +33,6 @@ function start(data){
   // a new player starts a real run straight away, with a Tutorial button on the table until their first hand is over
   // (and, if that hand loses, an offer to take it); the tutorial is three practice hands that can be skipped
   if (!S) newGame();
-  if (prefs.tutDone === undefined) prefs.tutDone = true;               // (pilot: no first-visit tutorial; its numbers are the live game's)
   if (!prefs.tutDone && prefs.tutHint === undefined) prefs.tutHint = true;
   store(PREF_KEY, prefs);
   window.claude?.hot?.snapshot?.(() => ({ S }));

@@ -32,10 +32,11 @@ let intro = null;   // { i: step, replay: started from Help/Settings (skippable)
 const introOn = () => !!(intro && S && S.intro);
 
 function startIntro(replay){
-  S = { v:SAVE_VERSION, intro:true, seed:'INTRO', history:[], runLedger:{}, uid:1, coins:START_COINS, debt:0, bet:0, betInput:1, deck:INTRO_ORDER.map(icard).reverse(),
+  // (the practice hands are scripted for the 50 coins and the debt of rules 10)
+  S = { v:SAVE_VERSION, intro:true, rules:10, seed:'INTRO', history:[], runLedger:{}, uid:1, coins:50, debt:0, bet:0, betInput:1, deck:INTRO_ORDER.map(icard).reverse(),
         throwaway:[], discard:[], hand:[], faceDown:[], powerups:[], jokerSeen:[], pending:null, swapTen:null, swapCard:null, phase:'bet', result:null, over:null,
-        level:1, stats:{ sets:0, cashouts:0, bestPayout:0, peak:START_COINS, shuffles:1, discards:0, biggestWin:0, biggestLoss:0, bestMult:0 }, bestHand:null,
-        rng:1, rules:RULES, runId:null, official:null, log:null };
+        level:1, stats:{ sets:0, cashouts:0, bestPayout:0, peak:50, shuffles:1, discards:0, biggestWin:0, biggestLoss:0, bestMult:0 }, bestHand:null,
+        rng:1, runId:null, official:null, log:null };
   intro = { i:0, replay:!!replay };
   ui.seen.clear(); ui.armed = null; ui.modal = null; ui.prev = null;
   newSet();
@@ -105,10 +106,10 @@ const INTRO = [
     text:() => 'A Joker goes straight into your hand and adds a <b>seat</b>: you now hold 6 cards. It never makes a combo, but if you swap it out the extra seat stays.' },
   { target:'[data-act="power"]', ok:['[data-act="power"]'], hl:['#pit .stage'], title:'A power-up', until:() => S.powerups.length > 0,
     text:() => `An Ace in the center can be a power-up. <b>Ace boost</b> adds +1 to every combo's multiplier. It costs ${coin}${fmt(powerCost(1))} now, then keeping it costs 2, 4, 8 … for each new card. Buy it.` },
-  { target:'#powers', title:'Upkeep', delay:true,
-    text:() => `Power-ups have their own place. Your Ace boost shows the Ace you bought it with, and what keeping it costs on the next card (${coin}${fmt(upkeep())}). ✕ releases it.` },
+  { target:'#powers', title:'Upkeep cost', delay:true,
+    text:() => `Power-ups have their own place. Your Ace boost shows the Ace you bought it with, and its upkeep cost: what keeping it costs on the next card (${coin}${fmt(upkeep())}), taken from your coins. ✕ releases it.` },
   { target:'#pit .stage', ok:['[data-act="discard"]'], hl:['[data-act="discard"]'], title:'Discard', until:() => centre('QD'),
-    text:() => `${cn('4C')} doesn't help. Discard: the Ace boost costs ${coin}${fmt(upkeep())} and the card debt goes up again.` },
+    text:() => `${cn('4C')} doesn't help. Discard: the Ace boost's upkeep cost is ${coin}${fmt(upkeep())} and the card debt goes up again.` },
   { target:ic('JR'), ok:[ic('JR')], hl:['#pit .stage'], title:'Swap out the Joker', until:() => inHand('QD'), delay:true,
     text:() => `${cn('QD')} makes three Queens. Swap it for the Joker: you keep its seat.` },
   { target:'[data-act="cash"]', ok:['[data-act="cash"]'], title:'Cash out', until:() => S.phase === 'result',

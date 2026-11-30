@@ -32,10 +32,11 @@ let intro = null;   // { i: step, replay: started from Help/Settings (skippable)
 const introOn = () => !!(intro && S && S.intro);
 
 function startIntro(replay){
-  S = { v:SAVE_VERSION, intro:true, seed:'INTRO', history:[], runLedger:{}, uid:1, coins:START_COINS, debt:0, bet:0, betInput:1, deck:INTRO_ORDER.map(icard).reverse(),
+  // (the practice hands are scripted for the 50 coins and the debt of rules 10)
+  S = { v:SAVE_VERSION, intro:true, rules:10, seed:'INTRO', history:[], runLedger:{}, uid:1, coins:50, debt:0, bet:0, betInput:1, deck:INTRO_ORDER.map(icard).reverse(),
         throwaway:[], discard:[], hand:[], faceDown:[], powerups:[], jokerSeen:[], pending:null, swapTen:null, swapCard:null, phase:'bet', result:null, over:null,
-        level:1, stats:{ sets:0, cashouts:0, bestPayout:0, peak:START_COINS, shuffles:1, discards:0, biggestWin:0, biggestLoss:0, bestMult:0 }, bestHand:null,
-        rng:1, rules:RULES, runId:null, official:null, log:null };
+        level:1, stats:{ sets:0, cashouts:0, bestPayout:0, peak:50, shuffles:1, discards:0, biggestWin:0, biggestLoss:0, bestMult:0 }, bestHand:null,
+        rng:1, runId:null, official:null, log:null };
   intro = { i:0, replay:!!replay };
   ui.seen.clear(); ui.armed = null; ui.modal = null; ui.prev = null;
   newSet();
