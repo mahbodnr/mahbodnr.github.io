@@ -457,8 +457,8 @@ function renderModal(){
         <div class="lv-medal"><span>Level</span><b>${L + 1}</b></div>
       </div>
       <div class="receipt"><div><span>Goal</span><b>${fmtFit(price)} ✓</b></div><div class="tot"><span>Your coins</span><b>${fmtFit(S.coins)}</b></div></div>
-      ${fibRules() && startMultAt(L + 1) > startMultAt(L) ? `<div class="costbump"><b>Hands cost more from level ${L + 1}</b>
-        <span>A hand's cost now starts at <em>×${startMultAt(L + 1)}</em> the bet (it was ×${startMultAt(L)}), then follows Fibonacci as before: ×${startMultAt(L + 1)}, ×${startMultAt(L + 1) + 1}, ×${startMultAt(L + 1) + 2}, ×${startMultAt(L + 1) + 4} …</span></div>` : ''}
+      ${fibRules() && startMultAt(L + 1) > startMultAt(L) ? `<div class="costbump" aria-label="Hand cost from level ${L + 1}: ×${startMultAt(L + 1)}, was ×${startMultAt(L)}">
+        <div class="cb-head">Hand cost</div><div class="cb-row"><s>×${startMultAt(L)}</s><span class="cb-to" aria-hidden="true">→</span><b>×${startMultAt(L + 1)}</b></div></div>` : ''}
       <div class="pricebump"><div class="pb-head">Prices <b>×10</b> in level ${L + 1}</div>
         <div class="pb-list">${PU_ORDER.map(t => { const r = PU_RANK[t], now = powerCost(r);
           return `<div class="pb-item">${puEmblem(t, 1)}<span>${Object.values(POWER).find(x => x.type === t).name}</span><s>${fmtShort(now)}</s><b>${coin}${fmtShort(now * 10)}</b></div>`; }).join('')}
@@ -474,7 +474,7 @@ function renderModal(){
   else if (m === 'release5'){
     const over = S.hand.length - (capacity() - 1);
     html = `<h2>Release Extra seat?</h2>
-      <p class="lead">Your hand has <b>${S.hand.length}</b> cards. With one seat fewer it holds <b>${capacity() - 1}</b>, so you'll have to <b>discard ${over === 1 ? 'one card' : over + ' cards'}</b> — the next costs ${coin}${fmtFit(nextCardCost())}, and each one after that raises the card debt ×1.5.</p>
+      <p class="lead">Your hand has <b>${S.hand.length}</b> cards. With one seat fewer it holds <b>${capacity() - 1}</b>, so you'll have to <b>discard ${over === 1 ? 'one card' : over + ' cards'}</b> — the next adds ${coin}${fmtFit(nextCardCost())} to the debt.</p>
       <div class="actions"><button class="btn" data-act="close">Keep it</button><button class="btn warn" data-act="releaseConfirm">Release and discard</button></div>`;
   }
   else if (m === 'challenge') html = challengeHTML();
@@ -732,7 +732,7 @@ function helpHTML(){
     <h3>A hand</h3>
     <ul>
       <li>5 cards: 3 up, 2 down. <b>Throw away</b> is free before you bet.</li>
-      <li>Bet and <b>Deal</b>. A hand's cost follows Fibonacci: ×1, ×2, ×3, ×5, ×8, ×13 … the bet, one step per card dealt into a full hand. Later levels add to every step: +1 from level 2 (×2, ×3, ×4, ×6 …), +2 from level 4, +3 from level 7, +4 from level 11 … Coins are rounded up.</li>
+      <li>Bet and <b>Deal</b>. Each card dealt into a full hand adds to the debt: the box at the top shows what the hand costs so far, and what the next card will make it.</li>
       <li>Tap or drag a hand card to swap it with the center card (free). <b>Discard</b> deals the next one.</li>
       <li><b>Cash out</b>: bet × multiplier − debt. Below zero ends the run.</li>
     </ul>
@@ -752,7 +752,7 @@ function helpHTML(){
     </div>
     <p>Keeping a power-up costs an <b>upkeep cost</b> on every new card, taken from your coins: <b>double its price</b>, then doubling again with each card (2×, 4×, 8× …). ✕ releases one. Their prices, and the 10's fee, go up <b>×10 each level</b>${lvl() > 1 ? ` (shown for level ${lvl()})` : ''}.</p>
     <h3>Levels</h3>
-    <p>Each level has a goal: when the deck runs out, have at least that many coins to reshuffle into the next level (you keep them), or the run ends. Each goal is the last one ×10, then ×20, ×30 … (100, 1,000, 20,000, 600,000 …).</p>
+    <p>Each level has a goal, shown on the bar under your coins: when the deck runs out, have at least that many coins to go on to the next level (you keep them), or the run ends.</p>
     <div class="actions"><button class="btn" data-act="replayTutorial">Introduction</button><button class="btn gold" data-act="close">Got it</button></div>`;
 }
 
