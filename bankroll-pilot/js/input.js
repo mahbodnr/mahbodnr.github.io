@@ -340,6 +340,16 @@ document.addEventListener('keydown', e => { if (e.target.id === 'betNum' && e.ke
 
 // Settings: start a run from a typed seed
 document.addEventListener('submit', e => {
+  // pilot: a new run at a chosen level with a chosen number of coins
+  if (e.target.matches('[data-form="pilotStart"]')){
+    e.preventDefault();
+    const L = Math.max(1, Math.min(99, Math.floor(Number($('pilotLevel').value)) || 1));
+    const coins = Math.max(1, Math.floor(Number($('pilotCoins').value)) || START_COINS);
+    newGame(); S.level = L; S.stats.shuffles = L; S.coins = coins; S.stats.peak = coins;
+    S.betInput = Math.max(1, Math.min(S.betInput || 1, coins));
+    ui.modal = null; ui.prev = null; store(SAVE_KEY, S); render(); toast(`Level ${L}, ${fmt(coins)} coins`);
+    return;
+  }
   if (!e.target.matches('[data-form="seed"]')) return;
   e.preventDefault();
   const seed = cleanSeed($('seedInput').value);

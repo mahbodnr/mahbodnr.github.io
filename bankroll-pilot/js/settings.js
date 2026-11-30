@@ -96,6 +96,12 @@ function settingsHTML(){
     <form class="seedform" data-form="seed"><input id="seedInput" placeholder="ABCD-1234" maxlength="9" autocomplete="off" spellcheck="false" aria-label="Seed to play">
       <button class="btn" type="submit">Play</button></form>
     <p class="snote" id="seedMsg"></p>
+    <h3>Pilot</h3>
+    <form class="seedform pilotform" data-form="pilotStart">
+      <label>Level <input id="pilotLevel" type="number" inputmode="numeric" min="1" max="99" value="${lvl()}" aria-label="Level to start at"></label>
+      <label>Coins <input id="pilotCoins" type="number" inputmode="numeric" min="1" value="${Math.max(1, Math.round(S.coins || START_COINS))}" aria-label="Coins to start with"></label>
+      <button class="btn" type="submit">Start</button></form>
+    <p class="snote">A new run at that level, with that many coins (this test page only).</p>
     <h3>Help</h3>
     <div class="srow"><span>Introduction</span><button class="btn" data-act="replayTutorial">Replay</button></div>
     ${onPortal() ? `<div class="srow"><span>Privacy<small>What Bankroll stores for its leaderboard</small></span><button class="btn" data-act="privacy">Read</button></div>` : ''}
