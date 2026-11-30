@@ -53,6 +53,7 @@ html.in-telegram{
   --sab: max(env(safe-area-inset-bottom, 0px), calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)));
 }
 html.in-telegram, html.in-telegram body{height:var(--tg-viewport-stable-height, 100%)}
+html.in-telegram body{bottom:auto}
 /* big screens (fitScreen in fx.js): the game and everything floating over it are zoomed by --z; the viewport sizes
    the layout reads are divided by it, so the layout works as if on a ~1300×840 screen */
 html.zoomed{ --vh: calc(100vh / var(--z)); --uw: calc(9.5vw / var(--z)) }
@@ -60,6 +61,11 @@ html.zoomed .app, html.zoomed #modalRoot, html.zoomed .toast, html.zoomed .float
 
 /* ================= page ================= */
 html,body{height:100%;margin:0}
+/* the page itself never moves: on iPhones (older iOS especially) a page that's a pixel too wide or tall can be
+   dragged sideways or bounce, taking the whole table with it. It's pinned to the screen, and if the game ever needs
+   to scroll, it scrolls inside it (the body), sideways never. */
+html{overflow:hidden;overscroll-behavior:none}
+body{position:fixed;top:0;right:0;bottom:0;left:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:none}
 body{
   user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;   /* nothing in the game is selectable text */
   background:
