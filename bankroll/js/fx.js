@@ -74,24 +74,41 @@ function fitScreen(){
 fitScreen();
 window.addEventListener('resize', fitScreen);
 
-/* Every screen the game isn't zoomed on (phones, tablets, small windows, Reddit's views): the cards are sized from the room the rest of the game takes (--chrome in styles.css, an
-   estimate). If the page still comes out taller than what's on screen (a small phone, a longer label, Telegram's own
-   bars), the cards shrink by the difference (--chrome-add), so there's never anything to scroll to. It only ever
-   shrinks for a given screen size, so the cards don't change back and forth during a hand. */
+/* Every screen the game isn't zoomed on (phones, tablets, small windows, Reddit's views): the cards are sized from the
+   room the rest of the game takes (--chrome in styles.css, an estimate). If the page still comes out taller than what's
+   on screen (a small phone, a longer label, Telegram's own bars), the cards shrink by the difference (--chrome-add), so
+   there's never anything to scroll to. The amount is worked out afresh (from no shrink at all) for each hand, while a
+   bet is chosen, and whenever the screen or its safe areas change; within a hand it only grows, so the cards never
+   grow and shrink back and forth while a hand is played. */
 let fitKey = '', fitAdd = 0;
 function fitHeight(){
   const r = document.documentElement;
   if (ZK > 1) return;                               // (big screens are zoomed to fit instead: fitScreen)
-  const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app;
-  const vh = Math.round((tg && tg.viewportStableHeight) || innerHeight), key = innerWidth + 'x' + vh;
-  if (key !== fitKey){ fitKey = key; fitAdd = 0; r.style.removeProperty('--chrome-add'); }
   const app = document.querySelector('.app'); if (!app) return;
+  const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app;
+  const vh = Math.round((tg && tg.viewportStableHeight) || innerHeight);
+  const st = typeof S !== 'undefined' && S;
+  const stage = !st ? '' : st.intro ? 'intro' : st.phase === 'bet' ? 'bet' : 'hand' + (st.stats && st.stats.sets);
+  const key = [innerWidth, vh, getComputedStyle(app).paddingTop, getComputedStyle(r).getPropertyValue('--sab'), stage].join('|');
+  if (key !== fitKey){ fitKey = key; fitAdd = 0; r.style.removeProperty('--chrome-add'); }
   for (let i = 0; i < 4; i++){
     // the game's laid-out height (cards flying in while they're dealt don't count: transforms don't change it)
     const over = Math.ceil(app.getBoundingClientRect().bottom - vh);     // (its own box, to the fraction of a pixel)
     if (over <= 0 || fitAdd >= 400) break;
-    fitAdd += Math.ceil(over); r.style.setProperty('--chrome-add', fitAdd + 'px');
+    // the card size is the smaller of a width limit and a height limit: bring the height limit down to just under the
+    // size the cards are now, less what's over (the table is about 3.08 card widths tall), so they really do shrink
+    const u = fitProbe('var(--u)'), byHeight = fitProbe('calc((var(--vh) - var(--chrome) - var(--chrome-add, 0px) - var(--safe-y)) / 3.08)');
+    const want = u - over / 3.08 - 0.5;
+    fitAdd += Math.max(over, Math.ceil(3.08 * (byHeight - want)));
+    r.style.setProperty('--chrome-add', Math.min(400, fitAdd) + 'px');
   }
+}
+// a CSS length as the page works it out, in px
+let fitProbeEl = null;
+function fitProbe(len){
+  if (!fitProbeEl){ fitProbeEl = document.createElement('div'); fitProbeEl.style.cssText = 'position:absolute;visibility:hidden;height:0;pointer-events:none'; document.body.appendChild(fitProbeEl); }
+  fitProbeEl.style.width = len;
+  return fitProbeEl.getBoundingClientRect().width;
 }
 window.addEventListener('resize', () => { if (typeof S !== 'undefined' && S) fitHeight(); });
 // …and whenever the game's content changes height by itself (a bar that appears once something has loaded, fonts)
