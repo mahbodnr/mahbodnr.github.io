@@ -74,6 +74,25 @@ function fitScreen(){
 fitScreen();
 window.addEventListener('resize', fitScreen);
 
+/* Phones held upright: the cards are sized from the room the rest of the game takes (--chrome in styles.css, an
+   estimate). If the page still comes out taller than what's on screen (a small phone, a longer label, Telegram's own
+   bars), the cards shrink by the difference (--chrome-add), so there's never anything to scroll to. It only ever
+   shrinks for a given screen size, so the cards don't change back and forth during a hand. */
+let fitKey = '', fitAdd = 0;
+function fitHeight(){
+  const r = document.documentElement;
+  if (ZK > 1 || r.classList.contains('rinline') || innerWidth >= 700 || innerHeight < innerWidth) return;
+  const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app;
+  const vh = Math.round((tg && tg.viewportStableHeight) || innerHeight), key = innerWidth + 'x' + vh;
+  if (key !== fitKey){ fitKey = key; fitAdd = 0; r.style.removeProperty('--chrome-add'); }
+  for (let i = 0; i < 4; i++){
+    const over = document.scrollingElement.scrollHeight - vh;
+    if (over <= 1 || fitAdd >= 400) break;
+    fitAdd += Math.ceil(over); r.style.setProperty('--chrome-add', fitAdd + 'px');
+  }
+}
+window.addEventListener('resize', () => { if (typeof S !== 'undefined' && S) fitHeight(); });
+
 function floatDelta(id, text, cls, shake){
   const el = $(id); if (!el) return;
   el.classList.remove('hit', 'bump'); void el.offsetWidth; el.classList.add(shake);

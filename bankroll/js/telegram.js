@@ -21,6 +21,12 @@ const BankrollTG = (() => {
   const setup = app => {
     const at = v => typeof app.isVersionAtLeast === 'function' && app.isVersionAtLeast(v);
     try { app.ready(); app.expand(); } catch(e){}
+    // phones: the whole screen (Telegram 8.0+), Telegram's header gone and its Close / ⋯ buttons floating over the top;
+    // the layout keeps clear of them (--sat in styles.css). Older versions: expanded, and sized to what Telegram shows.
+    try { if (at('8.0') && /^(ios|android)$/.test(app.platform || '') && !app.isFullscreen) app.requestFullscreen(); } catch(e){}
+    // the size and the safe areas change as Telegram opens, goes full screen or turns: lay the game out again
+    const relayout = () => { if (S) render(); };
+    try { ['viewportChanged', 'fullscreenChanged', 'safeAreaChanged', 'contentSafeAreaChanged'].forEach(ev => app.onEvent(ev, relayout)); } catch(e){}
     try { if (at('7.7')) app.disableVerticalSwipes(); } catch(e){}       // dragging cards shouldn't close the app
     try { if (at('6.1')){ app.setHeaderColor('#082621'); app.setBackgroundColor('#082621'); } } catch(e){}
     try { if (at('7.10')) app.setBottomBarColor('#082621'); } catch(e){}
@@ -28,7 +34,7 @@ const BankrollTG = (() => {
   };
   tg.ready = new Promise(resolve => {
     const s = document.createElement('script');
-    s.src = 'https://telegram.org/js/telegram-web-app.js?59';
+    s.src = 'https://telegram.org/js/telegram-web-app.js?80';
     s.async = true;
     s.onload = () => { tg.app = (window.Telegram && window.Telegram.WebApp) || null; if (tg.app) setup(tg.app); resolve(tg.app); if (S) render(); };
     s.onerror = () => resolve(null);

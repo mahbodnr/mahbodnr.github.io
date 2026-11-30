@@ -804,6 +804,7 @@ function render(){
   if (ui.upkeepFx){ ui.upkeepFx = false; upkeepShortFx(); }
   scheduleComboLinks();
   startFire();
+  fitHeight();                                      // nothing to scroll to on a phone (fx.js)
   tutorialTick();
   if (!S.intro) store(SAVE_KEY, S);   // the introduction's practice run is never saved
 }

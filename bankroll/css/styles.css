@@ -29,19 +29,30 @@
      (the chrome) is laid out, divided by the card rows' height per unit width (center card + hand ≈ 3.08 u).
      The chrome is measured for the tallest case (a hand with power-ups), so cards never change size mid-run. */
   --vh: 100vh;
-  --safe-y: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+  /* the space the screen's edges take (notch, home bar); inside Telegram, what Telegram says (its own buttons too) */
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --safe-y: calc(var(--sat) + var(--sab));
   --uw: 16vw;
   --chrome: 468px;
   --umax: 92px;
-  --u: clamp(36px, min(var(--uw), calc((var(--vh) - var(--chrome) - var(--safe-y)) / 3.08)), var(--umax));
+  --u: clamp(36px, min(var(--uw), calc((var(--vh) - var(--chrome) - var(--chrome-add, 0px) - var(--safe-y)) / 3.08)), var(--umax));
   --cw: var(--u); --cwh: var(--u);
   /* the center card takes any height to spare, between 1.16 and 1.35 hand cards */
-  --cwb: clamp(calc(var(--u) * 1.16), calc((var(--vh) - var(--chrome) - var(--safe-y)) / 1.42 - var(--u)), calc(var(--u) * 1.35));
+  --cwb: clamp(calc(var(--u) * 1.16), calc((var(--vh) - var(--chrome) - var(--chrome-add, 0px) - var(--safe-y)) / 1.42 - var(--u)), calc(var(--u) * 1.35));
   --ch: calc(var(--cw) * 1.42);
   --hg: clamp(5px, 1.5vw, 10px);
   --gutter: 16px;
 }
 @supports (height: 100svh){ :root{ --vh: 100svh } }
+/* inside Telegram (js/telegram.js): the height Telegram shows the game in (on iPhone the page is taller than that), and
+   the room its header or, in full screen, its floating Close / ⋯ buttons take; Telegram's script keeps these up to date */
+html.in-telegram{
+  --vh: var(--tg-viewport-stable-height, 100svh);
+  --sat: max(env(safe-area-inset-top, 0px), calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)));
+  --sab: max(env(safe-area-inset-bottom, 0px), calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)));
+}
+html.in-telegram, html.in-telegram body{height:var(--tg-viewport-stable-height, 100%)}
 /* big screens (fitScreen in fx.js): the game and everything floating over it are zoomed by --z; the viewport sizes
    the layout reads are divided by it, so the layout works as if on a ~1300×840 screen */
 html.zoomed{ --vh: calc(100vh / var(--z)); --uw: calc(9.5vw / var(--z)) }
@@ -62,7 +73,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 .app{
   max-width:1000px;margin:0 auto;min-height:100%;
   display:flex;flex-direction:column;gap:7px;
-  padding:max(8px, env(safe-area-inset-top, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px)) 0 max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding:max(8px, var(--sat)) max(var(--gutter), env(safe-area-inset-right, 0px)) 0 max(var(--gutter), env(safe-area-inset-left, 0px));
   box-sizing:border-box;
 }
 .side{display:contents}
@@ -385,7 +396,7 @@ html.light .pslot{background:rgba(0,0,0,.25)}
 /* ================= dock: readout + controls ================= */
 .dock{position:sticky;bottom:0;margin-top:auto;z-index:5;
   margin-left:calc(-1 * max(var(--gutter), env(safe-area-inset-left, 0px)));margin-right:calc(-1 * max(var(--gutter), env(safe-area-inset-right, 0px)));
-  padding:14px max(var(--gutter), env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding:14px max(var(--gutter), env(safe-area-inset-right, 0px)) calc(10px + var(--sab)) max(var(--gutter), env(safe-area-inset-left, 0px));
   background:linear-gradient(to bottom, rgba(var(--dock-rgb),0), rgba(var(--dock-rgb),.93) 16px, rgb(var(--dock-rgb)));
   display:flex;flex-direction:column;gap:7px}
 .dock-in{max-width:1000px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:7px}
@@ -465,7 +476,7 @@ kbd{display:none;font:700 10.5px/1 var(--f-ui);padding:3px 5px;border-radius:5px
 .float.seat{font-size:12.5px;font-weight:800;color:#2b1d03;background:linear-gradient(180deg,var(--gold-1),var(--gold-2));padding:5px 10px;border-radius:999px;
   text-shadow:none;box-shadow:0 6px 16px rgba(0,0,0,.45)}
 @keyframes floatUp{0%{opacity:0;transform:translate(-50%,8px) scale(.7)}15%{opacity:1;transform:translate(-50%,-4px) scale(1.2)}100%{opacity:0;transform:translate(-50%,-46px) scale(1)}}
-.toast{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom, 0px));transform:translate(-50%,10px);opacity:0;pointer-events:none;
+.toast{position:fixed;left:50%;bottom:calc(170px + var(--sab));transform:translate(-50%,10px);opacity:0;pointer-events:none;
   background:var(--toast-bg);border:1px solid var(--brass-dim);color:var(--text);padding:9px 14px;border-radius:12px;font-size:13.5px;font-weight:600;
   box-shadow:0 10px 30px rgba(0,0,0,.45);transition:opacity .25s, transform .25s;max-width:min(90vw,460px);text-align:center;z-index:30}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -479,7 +490,7 @@ kbd{display:none;font:700 10.5px/1 var(--f-ui);padding:3px 5px;border-radius:5px
 
 /* ================= dialogs ================= */
 .scrim{position:fixed;inset:0;background:rgba(1,10,8,.7);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:grid;place-items:center;z-index:40;
-  padding:max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));animation:fade .2s ease}
+  padding:max(16px, var(--sat)) max(16px, env(safe-area-inset-right, 0px)) max(16px, var(--sab)) max(16px, env(safe-area-inset-left, 0px));animation:fade .2s ease}
 @keyframes fade{from{opacity:0}}
 .modal{--mpad:clamp(16px,4vw,26px);position:relative;width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--modal-bg);color:var(--text);
   border:1px solid var(--brass-dim);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);box-sizing:border-box;animation:pop .28s cubic-bezier(.2,.9,.3,1.2)}
@@ -970,7 +981,7 @@ html.speed-fast [data-act="restartNow"]::after{animation-duration:.8s !important
   .betbox .step{width:42px}
   .presets .q{font-size:13px}
   .dock{padding-top:18px}
-  .toast{bottom:calc(200px + env(safe-area-inset-bottom, 0px))}
+  .toast{bottom:calc(200px + var(--sab))}
 }
 /* Desktop: the table on the left; readout and controls in a column on the right. (A wide window up to 720px tall
    — a short laptop window, the CrazyGames frame — takes the sideways layout below instead.) */
@@ -1009,7 +1020,7 @@ html.speed-fast [data-act="restartNow"]::after{animation-duration:.8s !important
   :root{--chrome:212px;--uw:11vw;--umax:110px;--gutter:14px}
   .app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,38vw,360px);
     grid-template-areas:"rail top" "rail ledger" "rail level" "rail side" "pow side";grid-template-rows:auto auto auto 1fr auto;
-    column-gap:14px;row-gap:6px;align-content:stretch;padding-bottom:max(8px, env(safe-area-inset-bottom, 0px));box-sizing:border-box;min-height:100%}
+    column-gap:14px;row-gap:6px;align-content:stretch;padding-bottom:max(8px, var(--sab));box-sizing:border-box;min-height:100%}
   .top{grid-area:top} .ledger{grid-area:ledger} .levelbar{grid-area:level}
   .rail{grid-area:rail;align-self:stretch;padding:6px;border-radius:24px}
   .felt{padding:8px 14px 6px;gap:5px;border-radius:19px;flex:1;justify-content:space-between}
@@ -1323,7 +1334,7 @@ html.light .lv-deck{background:rgba(0,0,0,.1)} html.light .lv-deck > i{backgroun
 .th-pu > span{font-family:var(--f-card);font-weight:800;font-size:12px;background:var(--paper, #fbf6ea);color:#1d1f26;border-radius:4px;padding:1px 4px}
 .th-pu > span.r{color:#c3303b}
 /* the leaderboard announcement banner */
-#lbnote{position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 10px);transform:translate(-50%,-140%);z-index:60;display:flex;align-items:center;gap:12px;
+#lbnote{position:fixed;left:50%;top:calc(var(--sat) + 10px);transform:translate(-50%,-140%);z-index:60;display:flex;align-items:center;gap:12px;
   max-width:min(420px, calc(100vw - 24px));padding:12px 16px 12px 14px;border-radius:16px;border:1px solid var(--brass);color:var(--text);
   background:linear-gradient(180deg,rgba(40,30,10,.96),rgba(20,16,6,.96));box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 4px rgba(217,171,76,.12);
   transition:transform .45s cubic-bezier(.2,.9,.3,1.2);font-size:14px}
