@@ -76,21 +76,17 @@ window.addEventListener('resize', fitScreen);
 
 /* Every screen the game isn't zoomed on (phones, tablets, small windows, Reddit's views): the cards are sized from the
    room the rest of the game takes (--chrome in styles.css, an estimate). If the page still comes out taller than what's
-   on screen (a small phone, a longer label, Telegram's own bars), the cards shrink by the difference (--chrome-add), so
-   there's never anything to scroll to. The amount is worked out afresh (from no shrink at all) for each hand, while a
-   bet is chosen, and whenever the screen or its safe areas change; within a hand it only grows, so the cards never
-   grow and shrink back and forth while a hand is played. */
-let fitKey = '', fitAdd = 0;
+   on screen (a small phone, a second row of combo labels, Telegram's own bars), the cards shrink by the difference
+   (--chrome-add), so there's never anything to scroll to. It's worked out from no shrink at all on every draw (in one
+   go, before the screen is painted), so the cards come back to full size as soon as the room does: the table stretches
+   to fill the screen, so room it doesn't need would otherwise just sit there, empty. */
 function fitHeight(){
   const r = document.documentElement;
   if (ZK > 1) return;                               // (big screens are zoomed to fit instead: fitScreen)
   const app = document.querySelector('.app'); if (!app) return;
   const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app;
   const vh = Math.round((tg && tg.viewportStableHeight) || innerHeight);
-  const st = typeof S !== 'undefined' && S;
-  const stage = !st ? '' : st.intro ? 'intro' : st.phase === 'bet' ? 'bet' : 'hand' + (st.stats && st.stats.sets);
-  const key = [innerWidth, vh, getComputedStyle(app).paddingTop, getComputedStyle(r).getPropertyValue('--sab'), stage].join('|');
-  if (key !== fitKey){ fitKey = key; fitAdd = 0; r.style.removeProperty('--chrome-add'); }
+  let fitAdd = 0; r.style.removeProperty('--chrome-add');
   for (let i = 0; i < 4; i++){
     // the game's laid-out height (cards flying in while they're dealt don't count: transforms don't change it)
     const over = Math.ceil(app.getBoundingClientRect().bottom - vh);     // (its own box, to the fraction of a pixel)
