@@ -1340,11 +1340,12 @@ html.light .lv-deck{background:rgba(0,0,0,.1)} html.light .lv-deck > i{backgroun
 .th-pu > span{font-family:var(--f-card);font-weight:800;font-size:12px;background:var(--paper, #fbf6ea);color:#1d1f26;border-radius:4px;padding:1px 4px}
 .th-pu > span.r{color:#c3303b}
 /* the leaderboard announcement banner */
-#lbnote{position:fixed;left:50%;top:calc(var(--sat) + 10px);transform:translate(-50%,-140%);z-index:60;display:flex;align-items:center;gap:12px;
+#lbnote{position:fixed;left:50%;top:calc(var(--sat) + 10px);transform:translate(-50%,calc(-100% - var(--sat) - 30px));visibility:hidden;z-index:60;display:flex;align-items:center;gap:12px;
   max-width:min(420px, calc(100vw - 24px));padding:12px 16px 12px 14px;border-radius:16px;border:1px solid var(--brass);color:var(--text);
   background:linear-gradient(180deg,rgba(40,30,10,.96),rgba(20,16,6,.96));box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 4px rgba(217,171,76,.12);
-  transition:transform .45s cubic-bezier(.2,.9,.3,1.2);font-size:14px}
-#lbnote.show{transform:translate(-50%,0)}
+  transition:transform .45s cubic-bezier(.2,.9,.3,1.2), visibility 0s linear .45s;font-size:14px}
+/* hidden: all the way above the screen, however far down Telegram's buttons push it, and out of sight once there */
+#lbnote.show{transform:translate(-50%,0);visibility:visible;transition:transform .45s cubic-bezier(.2,.9,.3,1.2), visibility 0s}
 #lbnote .ln-ico{font-size:26px;flex:none}
 #lbnote .ln-main{min-width:0;display:flex;flex-direction:column;gap:8px}   /* the text, with its buttons in a row underneath */
 #lbnote .ln-txt{min-width:0;line-height:1.35}
