@@ -11,7 +11,9 @@ const POWER = {
   5: { type:'5', cost:5, name:'Extra seat',short:'+1 seat' },
 };
 const SWAP_COST = 10, START_COINS = 10;
-const startCoinsFor = rules => rules >= 11 ? START_COINS : 50;   // (a rules-10 run started with 50)
+// a run's first coins and bet: the daily challenge (rules 12 on) starts with more; a rules-10 run started with 50
+const startCoinsFor = (rules, daily) => rules >= 12 && daily ? 20 : rules >= 11 ? START_COINS : 50;
+const startBetFor = (rules, daily) => rules >= 12 && daily ? 5 : rules >= 11 ? 2 : 10;
 // the goal to pass level L: the coins to have when the deck runs out (they're kept, not paid)
 // Level 1's goal is 100; each level after is the previous goal ×10, ×20, ×30 …: 100, 1,000, 20,000, 600,000, 24M …
 const levelPrice = L => { let p = 100; for (let k = 1; k < L; k++) p *= 10 * k; return p; };
@@ -99,10 +101,10 @@ function rand(){ // mulberry32, state kept in the save so a reload continues the
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-// rules: only for replaying a run started under an earlier rules version still in play (RULES_PLAYABLE)
-function newGame(seed, rules){
-  const R = RULES_PLAYABLE.includes(rules) ? rules : RULES, coins0 = startCoinsFor(R);
-  S = { v:SAVE_VERSION, seed: cleanSeed(seed) || newSeed(), history:[], runLedger:{}, uid:1, coins:coins0, debt:0, bet:0, betInput:R >= 11 ? 2 : 10, deck:[], throwaway:[], discard:[], hand:[], faceDown:[],
+// rules: only for a run started under an earlier rules version still in play (RULES_PLAYABLE); daily: today's daily challenge
+function newGame(seed, rules, daily){
+  const R = RULES_PLAYABLE.includes(rules) ? rules : RULES, coins0 = startCoinsFor(R, daily);
+  S = { v:SAVE_VERSION, seed: cleanSeed(seed) || newSeed(), history:[], runLedger:{}, uid:1, coins:coins0, debt:0, bet:0, betInput:startBetFor(R, daily), deck:[], throwaway:[], discard:[], hand:[], faceDown:[],
         powerups:[], jokerSeen:[], pending:null, swapTen:null, swapCard:null, phase:'bet', result:null, over:null,
         level:1, stats:{ sets:0, cashouts:0, bestPayout:0, peak:coins0, shuffles:1, discards:0, biggestWin:0, biggestLoss:0, bestMult:0 }, bestHand:null };
   S.rng = seedState(S.seed);
@@ -123,9 +125,9 @@ const SAVE_VERSION = 3;
 // version keeps the runs before it by default, since most changes don't alter a past game; raise this only for a
 // change that does, and decide that first. (8 → 9 did: buying a power-up started dealing a card.)
 const RULES_FLOOR = 9;
-const RULES = 11;  // 11: 10 coins to start; a hand's cost follows Fibonacci from a start that rises with the level (flow.js); 10: with the deck empty, only an Extra seat can't be bought (it needs a card); 9: buying a power-up always deals (no upkeep for that deal); 8: a level's price is a goal to reach, not paid; 7: level prices ×10, ×20, ×30 …, power-up prices and the 10's fee ×10 a level; 6: keeping a power-up costs 2×, 4×, 8× … its price per card; 5: upkeep doubled from 1×; 4: the Ace boost adds once to three/four of a kind; 3: half a bet to deal; 2: an extra bet to deal, card debt ×1.5 per card, level prices ×10 (bump when the rules change; earlier runs stay on the boards: see RULES_FLOOR)
+const RULES = 12;  // 12: the hand cost's start goes up in halves (1, 1.5, 2, 2, 2.5 …); the daily starts with 20 coins; 11: 10 coins to start; a hand's cost follows Fibonacci from a start that rises with the level (flow.js); 10: with the deck empty, only an Extra seat can't be bought (it needs a card); 9: buying a power-up always deals (no upkeep for that deal); 8: a level's price is a goal to reach, not paid; 7: level prices ×10, ×20, ×30 …, power-up prices and the 10's fee ×10 a level; 6: keeping a power-up costs 2×, 4×, 8× … its price per card; 5: upkeep doubled from 1×; 4: the Ace boost adds once to three/four of a kind; 3: half a bet to deal; 2: an extra bet to deal, card debt ×1.5 per card, level prices ×10 (bump when the rules change; earlier runs stay on the boards: see RULES_FLOOR)
 // the rules versions a run can be played (and replayed) under: a run started under 10 finishes under 10
-const RULES_PLAYABLE = [10, 11];
+const RULES_PLAYABLE = [10, 11, 12];
 function migrate(s){
   if (!s || !Array.isArray(s.deck) || !s.phase) return null;
   if (s.v && s.v > SAVE_VERSION) return null;            // saved by a newer version: start fresh

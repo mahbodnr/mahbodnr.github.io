@@ -11,10 +11,10 @@
 const INTRO_ORDER = [
   '7H', 'KS', '2D', '7C', 'KD',   '9C', 'KC',                // hand 1: two pairs; a miss, then a third King
   'QH', 'QS', '6C', '3H', '8D',   'JR', 'AC', '4C', 'QD',    // hand 2: a Joker, an Ace boost, a miss, a third Queen
-  '9S', '9H', 'JC', '4S', '2C',   '5D', '3C', 'KH',          // hand 3: a pair of 9s, and no third 9
+  '9S', '9H', 'JC', '4S', '2C',   '5D', '3C', 'KH', '7D',    // hand 3: a pair of 9s, and no third 9
   '2S', '3S', '5S', '6S', '8S', '10S', '6H', '8H', '10H', '4H',
 ];
-const INTRO_BET = { 1: 10, 2: 20 };      // hand 3 is all in
+const INTRO_BET = { 1: 4, 2: 10 };      // hand 3 is all in
 const icard = code => code === 'JR' ? { id:'i-JR', rank:0, suit:'JR' }
   : { id:'i-' + code, rank:{ A:1, J:11, Q:12, K:13 }[code.slice(0, -1)] || +code.slice(0, -1), suit:code.slice(-1) };
 const ic = code => `#hand [data-cid="i-${code}"]`;
@@ -32,10 +32,10 @@ let intro = null;   // { i: step, replay: started from Help/Settings (skippable)
 const introOn = () => !!(intro && S && S.intro);
 
 function startIntro(replay){
-  // (the practice hands are scripted for the 50 coins and the debt of rules 10)
-  S = { v:SAVE_VERSION, intro:true, rules:10, seed:'INTRO', history:[], runLedger:{}, uid:1, coins:50, debt:0, bet:0, betInput:1, deck:INTRO_ORDER.map(icard).reverse(),
+  // (the practice hands are scripted for a new run's coins and the current rules, on level 1)
+  S = { v:SAVE_VERSION, intro:true, rules:RULES, seed:'INTRO', history:[], runLedger:{}, uid:1, coins:START_COINS, debt:0, bet:0, betInput:1, deck:INTRO_ORDER.map(icard).reverse(),
         throwaway:[], discard:[], hand:[], faceDown:[], powerups:[], jokerSeen:[], pending:null, swapTen:null, swapCard:null, phase:'bet', result:null, over:null,
-        level:1, stats:{ sets:0, cashouts:0, bestPayout:0, peak:50, shuffles:1, discards:0, biggestWin:0, biggestLoss:0, bestMult:0 }, bestHand:null,
+        level:1, stats:{ sets:0, cashouts:0, bestPayout:0, peak:START_COINS, shuffles:1, discards:0, biggestWin:0, biggestLoss:0, bestMult:0 }, bestHand:null,
         rng:1, runId:null, official:null, log:null };
   intro = { i:0, replay:!!replay };
   ui.seen.clear(); ui.armed = null; ui.modal = null; ui.prev = null;
@@ -89,7 +89,7 @@ const INTRO = [
     text:() => `Bet ${coin}<b>${INTRO_BET[1]}</b>. Deal flips your hidden cards and deals a card to the center.` },
   { target:'#hand', title:'Two pairs', delay:true,
     text:() => `Your hidden cards were ${cn('7C')} and ${cn('KD')}: two pairs, ${X(2)} × ${X(2)} = <b>${X(4)}</b>.` },
-  { target:'#st-debt', title:'Cost', text:() => `This hand has cost <b>${fmt(handCost())}</b>: your bet (${S.bet}) plus ${fmt(S.debt)} debt. Cash out pays bet × multiplier, so the hand makes money when its multiplier beats ${X(multTxt(costMultNow()))}.` },
+  { target:'#st-debt', title:'Cost', text:() => `So far this hand has cost <b>${fmt(handCost())}</b>: your bet${S.debt ? ` (${S.bet}) plus ${fmt(S.debt)} debt` : ''}. Cash out pays bet × multiplier, so the hand makes money when its multiplier beats ${X(multTxt(costMultNow()))}.` },
   { target:'#pit .stage', ok:['[data-act="discard"]'], hl:['[data-act="discard"]'], title:'Discard', until:() => centre('KC'),
     text:() => `${cn('9C')} doesn't help. <b>Discard</b> it to deal the next card: it adds <b>${fmt(nextCardCost())}</b> to the debt.` },
   { target:ic('2D'), ok:[ic('2D')], hl:['#pit .stage'], title:'Swap', until:() => inHand('KC'), delay:true,
@@ -124,6 +124,8 @@ const INTRO = [
     text:() => `A pair of 9s, ${X(2)}. Cashing out now would ${leaves()}. A third 9 would make it ${X(4)}. Discard to chase it (+${fmt(nextCardCost())} debt).` },
   { target:'[data-act="discard"]', ok:['[data-act="discard"]'], hl:['#st-debt'], title:'No 9', until:() => centre('KH'),
     text:() => `Cashing out now would ${leaves()}. One more try (+${fmt(nextCardCost())} debt).` },
+  { target:'[data-act="discard"]', ok:['[data-act="discard"]'], hl:['#st-debt'], title:'Still no 9', until:() => centre('7D'),
+    text:() => `Cashing out now would ${leaves()}. Watch the cost: one last try (+${fmt(nextCardCost())} debt).` },
   { target:'[data-act="cash"]', ok:['[data-act="cash"]'], hl:['#st-debt'], title:'Out of luck', until:() => ui.modal === 'bust' || S.phase === 'over',
     text:() => `Debt <b>${fmt(S.debt)}</b> is more than this hand pays (${fmt(S.bet * multNow())}), and you bet all your coins. Cash out.` },
   { target:'#modalRoot [data-act="bustConfirm"]', ok:['#modalRoot [data-act="bustConfirm"]'], title:'Busted', until:() => S.phase === 'over',
@@ -149,6 +151,8 @@ function introHolding(){
   if (!h.timer) h.timer = setTimeout(() => { h.timer = null; tutorialTick(); }, h.until - Date.now() + 10);
   return true;
 }
+// the bubble's ✕: a step that waits for a move just hides its bubble; one that only explains goes on to the next
+function introClose(){ if (!introOn()) return; const st = INTRO[intro.i]; if (st && !st.until) return introNext(); intro.closed = intro.i; }
 function introNext(){ if (!introOn()) return; const st = INTRO[intro.i]; if (st && st.done) return endIntro(); intro.i++; }
 function introAllows(el){ return !introOn() || !!(el && el.closest && el.closest('.intro-ok, #coach')); }
 
@@ -162,13 +166,15 @@ function introTick(){
   // the step's own control works from the start, even in the pause (doing it then skips the bubble); nothing else does
   (st.ok || []).forEach(sel => document.querySelectorAll(sel).forEach(n => n.classList.add('intro-ok')));
   if (introHolding()){ root.classList.remove('intro-center'); hideCoach(); return; }
+  // the bubble's ✕ closed it: the step's control still works, and the next step's bubble shows as usual
+  if (intro.closed === intro.i){ root.classList.remove('intro-center'); hideCoach(); return; }
   (st.hl || []).forEach(sel => document.querySelectorAll(sel).forEach(n => n.classList.add('intro-hl')));
   root.classList.toggle('intro-center', !!st.center);
   const c = $('coach'), key = String(intro.i), fresh = c.hidden || c.dataset.step !== key;
   c.dataset.step = key; c.dataset.tip = '';
   c.classList.toggle('wide', !!st.center);
   const h = Math.min(3, introHand());
-  c.innerHTML = `<button class="ch-x" data-act="introSkip" aria-label="Close the tutorial">${ico('cancel')}</button><div class="ch-step">${st.center && intro.i === 0 ? 'Introduction' : `Practice hand ${h} of 3`}</div><b>${st.title}</b>${st.panel ? st.panel() : ''}<p>${st.text()}</p>
+  c.innerHTML = `<button class="ch-x" data-act="introClose" aria-label="Close this tip">${ico('cancel')}</button><div class="ch-step">${st.center && intro.i === 0 ? 'Introduction' : `Practice hand ${h} of 3`}</div><b>${st.title}</b>${st.panel ? st.panel() : ''}<p>${st.text()}</p>
     <div class="ch-actions"><button class="ch-skip" data-act="introSkip">Skip tutorial</button>
     ${st.until ? '' : `<button class="btn gold ch-next" data-act="introNext">${st.done ? 'Start playing' : 'Next'}</button>`}</div>`;
   const target = st.target && document.querySelector(st.target);

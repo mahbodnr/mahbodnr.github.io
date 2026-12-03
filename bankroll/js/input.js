@@ -207,6 +207,7 @@ document.addEventListener('click', e => {
     case 'bustConfirm': act('cash', 1); break;
     case 'introNext': introNext(); if (!intro) return; break;
     case 'introSkip': if (intro) endIntro(); return;
+    case 'introClose': introClose(); if (!intro) return; break;
     case 'startTutorial': if (S && !S.intro) store(SAVE_KEY, S); ui.tutNext = null; ui.modal = null; startIntro(true); break;   // the run is kept and picked up afterwards
     case 'tutNo': ui.modal = ui.tutNext || (S && S.phase === 'over' ? 'over' : 'result'); ui.tutNext = null; break;
     case 'lbNoteClose': { const n = document.getElementById('lbnote'); if (n) n.classList.remove('show'); return; }

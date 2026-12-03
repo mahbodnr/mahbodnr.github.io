@@ -439,7 +439,7 @@ async function initLeaderboardSteps(){
 const officialPossible = () => !!(LB.backend && LB.backend.startRun && (LB.signedIn || LB.anon));
 const isFresh = () => !!S && !S.official && Array.isArray(S.log) && S.log.length === 0 && S.phase === 'bet' && !(S.stats.cashouts > 0);
 function useServerRun(run){
-  newGame(run.seed, run.rules);                      // (a run carries on under the rules it started with)
+  newGame(run.seed, run.rules, /^DAY\d{6}$/.test(String(run.challenge || '')));   // (a run carries on under the rules it started with; the daily starts richer)
   S.seedChosen = !!run.seeded;
   S.official = { runId:run.run_id, seeded:!!run.seeded };
   S.runId = run.run_id;
