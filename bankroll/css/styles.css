@@ -1389,7 +1389,12 @@ html.light #lbnote{background:#fffaf0;color:#2a1c05}
 .coach.scroll .ch-actions{position:sticky;bottom:-10px;margin-bottom:-10px;padding-bottom:10px;background:#0c2f29;z-index:1}
 
 /* the picture packs (js/packs.js, img/packs/): the picture is the whole face, and the pack's own picture is the back */
-.card.imgcard{background:#000;padding:0;overflow:hidden}
+.card.imgcard{background-color:#1a1813;padding:0;overflow:hidden}
+/* the plain face under a picture card, until its picture is in (js/packs.js: imgCardInner) */
+.card.imgcard .cfb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font:800 calc(var(--cw) * .38)/1 var(--f-card);color:#f3ead6;pointer-events:none}
+.card.imgcard .cfb i{font-style:normal;font-size:calc(var(--cw) * .34)}
+.card.imgcard .cfb.red i{color:#e0566a}
 .card.imgcard::before,.card.imgcard::after{display:none}
 .card.imgcard .cimg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;user-select:none}
 .card.back.imgback{background-color:var(--back);background-position:center;background-size:100% 100%;background-repeat:no-repeat;

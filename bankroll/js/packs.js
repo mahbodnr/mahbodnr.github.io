@@ -29,8 +29,21 @@ function currentPack(){
 const isImgPack = pk => !!(packById(pk) || {}).img;
 // a picture pack's file for a card (S01 … C13, J for both Jokers) or its back
 const packSrc = (pk, c) => `img/packs/${pk}/${!c ? 'back' : c.rank === 0 ? 'J' : c.suit + String(c.rank).padStart(2, '0')}.svg`;
-// a card of a picture pack: the whole face is the picture (corners included), the Jokers too
-function imgCardInner(c, pk){ return `<img class="cimg" src="${packSrc(pk, c)}" alt="" draggable="false" decoding="async">`; }
+// a card of a picture pack: the whole face is the picture (corners included), the Jokers too. Under it, a plain face
+// (the rank and suit in the pack's colours), so a card whose picture hasn't arrived yet never shows as a blank
+function imgCardInner(c, pk){
+  const fb = c.rank === 0 ? '★' : `${RANKS[c.rank]}<i>${SUITS[c.suit].sym}</i>`;
+  return `<span class="cfb${c.rank && SUITS[c.suit].red ? ' red' : ''}" aria-hidden="true">${fb}</span><img class="cimg" src="${packSrc(pk, c)}" alt="" draggable="false" decoding="async" onerror="this.style.visibility='hidden'">`;
+}
+// each picture pack's colours, under its cards (face and back) until their pictures are in
+(function packFallbacks(){
+  if (typeof document === 'undefined') return;
+  const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+  const css = PACKS.filter(p => p.img).map(p => `.card.pk-${p.id}.imgcard,.card.pk-${p.id}.imgback{background-color:${p.back[1]};background-image:linear-gradient(160deg,${p.back[0]},${p.back[1]})}`
+    + `.card.pk-${p.id}.imgback{background-image:url(${packSrc(p.id)}),linear-gradient(160deg,${p.back[0]},${p.back[1]})}`
+    + `.card.pk-${p.id} .cfb{color:${lum(p.back[1]) > 0.55 ? '#2a2418' : '#f3ead6'}}`).join('');
+  const st = document.createElement('style'); st.id = 'pack-fallbacks'; st.textContent = css; document.head.appendChild(st);
+})();
 
 const RANK_LETTER = { 11:'J', 12:'Q', 13:'K' };
 
@@ -59,7 +72,7 @@ function preloadCourts(){
     if (im.decode) im.decode().catch(() => {});
     COURT_IMGS.push(im);                               // kept, so the decoded pictures stay ready
   });
-  if (window.requestIdleCallback) requestIdleCallback(go, { timeout:1500 }); else setTimeout(go, 300);
+  setTimeout(go, 0);                                   // straight away (just after the first draw): on a slow connection they need the head start
 }
 function courtHTML(c, pk){
   if (pk === 'clear') return clearMid(c);
