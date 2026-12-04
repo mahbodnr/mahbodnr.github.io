@@ -1485,3 +1485,17 @@ html.light .bd-next{color:#a2321f}
 .cb-to{font:700 20px/1 var(--f-ui);color:#ffb4a6}
 .cb-row b{font:400 34px/1.05 var(--f-display);color:#ff8a70;text-shadow:0 0 18px rgba(255,110,85,.45)}
 html.light .costbump{background:#fff1ed;border-color:rgba(194,65,45,.4)} html.light .cb-head, html.light .cb-to, html.light .cb-row b{color:#a2321f;text-shadow:none}
+
+/* a phone too short for the game even at the smallest cards (fitHeight in fx.js): first slimmer bars and buttons,
+   then the buttons side by side */
+html.tight1 .playbar{padding:3px 4px 3px 8px}
+html.tight1 .playbar .pb-txt small{display:none}
+html.tight1 .playbar .pb-ico{width:22px;height:22px;font-size:12px}
+html.tight1 .playbar .pb-btn{padding:4px 10px}
+html.tight1 .dock{padding-top:8px;gap:5px}
+html.tight1 .dock-in{gap:5px}
+html.tight1 .dock .btn{min-height:40px;padding-top:5px;padding-bottom:5px}
+html.tight2 .dock .row{flex-wrap:nowrap}
+html.tight2 .dock .row > .btn{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px;gap:6px}
+html.tight2 .dock .btn .bl small{white-space:normal;line-height:1.15}
+html.tight2 .dock .btn kbd{display:none}
