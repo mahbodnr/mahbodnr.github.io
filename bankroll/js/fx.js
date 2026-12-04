@@ -86,7 +86,10 @@ function fitHeight(){
   const app = document.querySelector('.app'); if (!app) return;
   const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app;
   const vh = Math.round((tg && tg.viewportStableHeight) || innerHeight);
-  const over = () => Math.ceil(app.getBoundingClientRect().bottom - vh);
+  // where the game ends in the layout, not on screen: scrolled (or bouncing, on iPhones) it shows higher up, and
+  // measured from there it would look like it fit: full-size cards, taller again, scrolled back… it jumped about
+  const over = () => { const b = document.body;
+    return Math.ceil(b.getBoundingClientRect().top + b.clientTop + app.offsetTop + app.getBoundingClientRect().height - vh); };
   const shrink = () => {
     let fitAdd = 0; r.style.removeProperty('--chrome-add');
     for (let i = 0; i < 4; i++){
