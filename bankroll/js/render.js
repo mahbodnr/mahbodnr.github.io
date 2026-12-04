@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 function setHTML(el, html){ if (!el || el.__html === html) return false; el.innerHTML = html; el.__html = html; return true; }
 const kbd = k => `<kbd aria-hidden="true">${k}</kbd>`;
 function cardHTML(c, opts = {}){
-  const pk = opts.pack || currentPack();
+  const pk = opts.pack || tablePack();
   const cls = ['card', 'pk-' + pk];
   if (opts.back){
     cls.push('back'); if (opts.extra) cls.push(opts.extra);

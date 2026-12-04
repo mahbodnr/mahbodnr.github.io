@@ -603,7 +603,7 @@ function reportProgress(finished, leaving){
   const p = { runId:S.runId, seed:S.seed, seeded:!!S.seedChosen, official:!!S.official, level:lvl(), peak:S.stats.peak || 0,
     biggestWin:S.stats.biggestWin || 0, bestPayout:S.stats.bestPayout || 0, bestMult:S.stats.bestMult || 0, hands:S.stats.cashouts || 0,
     hand:S.bestHand || null, finished:!!finished || S.phase === 'over', challenge:S.challenge || null,
-    pack:(S.bestHand && S.bestHand.pack) || currentPack(), rules:S.rules || RULES };                  // the deck the best hand was played with
+    pack:(S.bestHand && S.bestHand.pack) || tablePack(), rules:S.rules || RULES };                  // the deck the best hand was played with
   const last = S.lbSent || {};
   if (last.runId === p.runId && last.finished) return;
   if (LB.kind === 'supabase'){ if (last.runId === p.runId && !p.finished && last.moves === S.log.length) return; }   // every hand is recorded

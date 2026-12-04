@@ -58,22 +58,40 @@ const COURT_IMGS = [];
 // the Tarot pack's picture for a card: suit + rank (H01 … S13), or JR / JB for the Jokers (The Fool, The Magician)
 const tarotSrc = c => `img/tarot/${isJoker(c) ? (c.suit === 'JR' ? 'JR' : 'JB') : c.suit + String(c.rank).padStart(2, '0')}.webp`;
 function tarotHTML(c){ return `<div class="tart"><img src="${tarotSrc(c)}" alt="" draggable="false" decoding="async"></div>`; }
-let preloaded = '';
-function preloadCourts(){
-  const pk = currentPack();
-  if (preloaded === pk || (pk !== 'classic' && pk !== 'tarot' && !isImgPack(pk))) return;
-  preloaded = pk; COURT_IMGS.length = 0;
+/* A picture deck is shown only once all of it has loaded (and decoded), so no card ever changes its look in front of
+   the player. Until then the table plays with the Classic deck (drawn by the game, nothing to download); it changes to
+   the chosen deck when a new hand starts (or straight away when the player picks it in Settings). */
+const packLoads = {}, packReadySet = new Set();
+let tablePk = null;                                   // the deck the table is drawn with (null: decide when asked)
+function packSrcs(pk){
   const all = f => ['S', 'H', 'D', 'C'].flatMap(s => Array.from({ length:13 }, (_, i) => f({ rank:i + 1, suit:s })));
-  const srcs = pk === 'tarot' ? all(tarotSrc).concat(['img/tarot/JR.webp', 'img/tarot/JB.webp'])
+  return pk === 'tarot' ? all(tarotSrc).concat(['img/tarot/JR.webp', 'img/tarot/JB.webp'])
     : isImgPack(pk) ? all(c => packSrc(pk, c)).concat([packSrc(pk), packSrc(pk, { rank:0 })])   // a picture pack: every card, its Joker and its back
-    : ['J', 'Q', 'K'].flatMap(R => ['S', 'H', 'D', 'C'].map(s => `img/classic/${R}${s}.webp`));
-  const go = () => srcs.forEach(src => {
-    const im = new Image(); im.decoding = 'async'; im.src = src;
-    if (im.decode) im.decode().catch(() => {});
-    COURT_IMGS.push(im);                               // kept, so the decoded pictures stay ready
-  });
-  setTimeout(go, 0);                                   // straight away (just after the first draw): on a slow connection they need the head start
+    : ['J', 'Q', 'K'].flatMap(R => ['S', 'H', 'D', 'C'].map(s => `img/classic/${R}${s}.webp`)); // Classic: its court pictures
 }
+// every picture of a deck, downloaded and decoded (kept, so they stay ready); resolves when all are in (or failed)
+function loadPack(pk){
+  if (packLoads[pk]) return packLoads[pk];
+  packLoads[pk] = Promise.all(packSrcs(pk).map(src => new Promise(res => {
+    const im = new Image(); im.decoding = 'async';
+    const done = () => { COURT_IMGS.push(im); res(); };
+    im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(done);
+    im.onerror = done; im.src = src;
+  }))).then(() => { packReadySet.add(pk); });
+  return packLoads[pk];
+}
+const packReady = pk => !(isImgPack(pk) || pk === 'tarot') || packReadySet.has(pk);
+// the deck the table shows: the chosen one once it's all in, else the Classic deck
+function tablePack(){
+  const want = currentPack();
+  if (tablePk === null) tablePk = packReady(want) ? want : 'classic';
+  return tablePk;
+}
+// a new hand (flow.js), or the game shown: change to the chosen deck if it's ready
+function syncTablePack(){ const want = currentPack(); tablePk = packReady(want) ? want : (tablePk || 'classic'); if (!packReady(want)) loadPack(want); }
+// the deck just picked in Settings: shown as soon as it's in
+function choosePack(pk){ loadPack(pk).then(() => { if (currentPack() === pk && tablePk !== pk){ tablePk = pk; applyPrefs(); if (typeof render === 'function' && S) render(); } }); }
+function preloadCourts(){ loadPack(currentPack()); loadPack('classic'); }
 function courtHTML(c, pk){
   if (pk === 'clear') return clearMid(c);
   return `<div class="court"><img src="img/classic/${RANK_LETTER[c.rank]}${c.suit}.webp" alt="" draggable="false" decoding="async"></div>`;

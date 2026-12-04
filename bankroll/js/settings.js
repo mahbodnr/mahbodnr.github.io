@@ -27,7 +27,7 @@ function applyPrefs(){
   r.classList.add('four-color');                       // the four-colour deck, always (diamonds orange, clubs green)
   r.classList.toggle('speed-fast', prefs.speed === 'fast');
   r.classList.toggle('speed-off', prefs.speed === 'off');
-  const pack = packById(currentPack());
+  const pack = packById(typeof tablePack === 'function' ? tablePack() : currentPack());   // (the deck on the table)
   const felt = FELTS.find(f => f.id === prefs.felt && isUnlocked(f)) || FELTS[0];
   r.style.setProperty('--back-hi', pack.back[0]); r.style.setProperty('--back', pack.back[1]);
   r.style.setProperty('--table-hi', felt.c1); r.style.setProperty('--table', felt.c2);
@@ -48,7 +48,7 @@ function setPref(k, v){
   if (k === 'sound' && v) sfx('coin');
   if (k === 'music'){ applyMusic(); musicBtnState(); }
   if (k === 'pack'){
-    preloadCourts();
+    choosePack(v);                                     // (shown as soon as all of it has loaded)
     // kept with the account too (signed in): the same deck on every device; marked unsent until the server has it
     prefs.packSynced = false; store(PREF_KEY, prefs);
     if (typeof LB !== 'undefined' && LB.signedIn && LB.backend && LB.backend.savePack) LB.backend.savePack(v);

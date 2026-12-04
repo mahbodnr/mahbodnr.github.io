@@ -9,6 +9,7 @@ function newSet(){
   if (S.coins < 1) return gameOver('You have no coins left to bet.', { cause:'broke' });
   if (S.deck.length < 5) return deckOut();
   keepBestHand();
+  if (typeof syncTablePack === 'function') syncTablePack();   // (a new hand: the chosen deck, if it has loaded)
   for (let i = 0; i < 5; i++) S.hand.push(S.deck.pop());
   S.faceDown = [S.hand[3].id, S.hand[4].id];
   S.jokerSeen = S.hand.slice(0, 3).filter(isJoker).map(c => c.id);
@@ -43,7 +44,7 @@ function keepBestHand(){
   const b = S.bestCandidate; S.bestCandidate = null;
   if (b && b.mult > (S.stats.bestMult || 0)){
     S.stats.bestMult = b.mult; S.bestHand = b;
-    if (typeof currentPack === 'function') b.pack = currentPack();          // the deck it was played with (the boards show it)
+    if (typeof tablePack === 'function') b.pack = tablePack();              // the deck it was played with (the boards show it)
     reportProgress();                                                        // post it to the boards now
   }
 }
