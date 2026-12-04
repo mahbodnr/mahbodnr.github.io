@@ -162,8 +162,12 @@ const startMultAt = (L, rules) => {
 };
 const startMult = () => fibRules() ? startMultAt(lvl()) : 2.5;
 const fibAt = k => { if (k <= 0) return 0; let a = 1, b = 2; if (k === 1) return 1; for (let i = 2; i < k; i++){ const c = a + b; a = b; b = c; } return b; };
-// the hand's cost in bets once k cards are dealt into it (rules 11 and on)
-const costAt = k => { const s = startMult(); return k === 1 ? s : (k > 1 ? Math.floor(s) : s) - 1 + fibAt(k); };
+// how far a whole start has risen once k cards are dealt: Fibonacci 1, 2, 3, 5, 8 … (rules 11 to 13), then from rules 14
+// one more +1 step first, so it climbs slower: 1, 2, 3, 4, 6, 9, 14 …
+const riseAt = k => (S.rules || 0) >= 14 ? (k <= 2 ? Math.max(0, k) : 1 + fibAt(k - 1)) : fibAt(k);
+// the hand's cost in bets once k cards are dealt into it (rules 11 and on); a half start adds 0.5 on its 2nd card, then
+// goes on as the whole start below it
+const costAt = k => { const s = startMult(); return k === 1 ? s : (k > 1 ? Math.floor(s) : s) - 1 + riseAt(k); };
 const debtAt = (k, bet) => Math.max(0, Math.ceil(costAt(k) * bet - 1e-9) - bet);
 const nextCardCost = () => {
   if (fibRules()){ const k = (S.cardSteps || []).length; return debtAt(k + 1, S.bet) - debtAt(k, S.bet); }
