@@ -11,7 +11,7 @@
 'use strict';
 
 const LB = { kind:null, state:'off', period:'today', seeded:false, boards:{ today:[], week:[], daily:[] }, hands:{ today:[], week:[], daily:[] },
-  me:null, myName:'', signedIn:false, writeFailed:false, pending:null, posting:false, backend:null, closedRun:null,
+  me:null, myName:'', emoji:'', signedIn:false, writeFailed:false, pending:null, posting:false, backend:null, closedRun:null,
   navigate: url => { location.href = url; } };
 const leaderboardAvailable = () => LB.state !== 'off';
 const CLAIM_KEY = 'bankroll-claims' + KEY_NS;
@@ -46,7 +46,10 @@ const isInf = v => +v === Infinity;
 const cmpNum = (x, y) => { x = +x || 0; y = +y || 0; return x === y ? 0 : x > y ? 1 : -1; };
 const byScore = (a, b) => (isInf(b.peak) - isInf(a.peak)) || cmpNum(b.level, a.level) || cmpNum(b.peak, a.peak) || cmpNum(b.biggestWin, a.biggestWin);
 const byMult = (a, b) => (b.mult || 0) - (a.mult || 0) || (a.at || 0) - (b.at || 0);
-function refreshBoard(){ if (ui.modal === 'history' || ui.modal === 'over') render(); }
+function refreshBoard(){
+  if (document.activeElement && document.activeElement.id === 'emojiInput') return;   // (typing an emoji: the board waits)
+  if (ui.modal === 'history' || ui.modal === 'over') render();
+}
 
 /* ---------- backend: claude.ai shared database ---------- */
 // scores/<player>: { day, week, runs, all:{ ever, today, week }, open:{ ever, today, week } }
@@ -247,6 +250,8 @@ const supabaseBackend = {
       const all = !error && !!(data && data.unlock_all);
       const best = !error && data && +data.best_level > 0 ? Math.floor(+data.best_level) : 0;   // the account's best level, on any device
       if (all !== !!LB.unlockAll || best !== (LB.bestLevel || 0)){ LB.unlockAll = all; LB.bestLevel = best; applyPrefs(); if (typeof render === 'function' && S) render(); }
+      // the player's emoji (shown before their name on the boards: Settings)
+      if (!error && data){ const e = typeof data.emoji === 'string' ? data.emoji : ''; if (e !== (LB.emoji || '')){ LB.emoji = e; if (ui.modal === 'settings') render(); } }
       // the deck kept with the account: it's used here too; a choice made on this device the server doesn't have yet goes up
       const kept = !error && data && typeof data.pack === 'string' && /^[a-z]{2,16}$/.test(data.pack) ? data.pack : null;
       if (prefs.packSynced === false && prefs.pack) this.savePack(prefs.pack);
@@ -256,6 +261,15 @@ const supabaseBackend = {
         if (typeof render === 'function' && S) render();
       }
     } catch(e){}
+  },
+  // the player's emoji, or '' for none: true when the server took it
+  async saveEmoji(emoji){
+    try {
+      const { data, error } = await this.client.rpc('bankroll_set_emoji', { p_emoji:emoji });
+      if (error || data !== true) return false;
+      LB.emoji = emoji; this.refresh();
+      return true;
+    } catch(e){ return false; }
   },
   // the deck the player chose, kept with their account
   async savePack(pack){
@@ -682,7 +696,11 @@ function resetIn(){
   const m = Math.round((next - now) / 60000);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 }
-const lbName = r => `<span class="bname">${r.avatar ? `<img src="${esc(r.avatar)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="bn">${esc(r.name || 'Player')}</span>${r.id === LB.me ? ' <em>you</em>' : ''}${r.seeded ? ' <i class="seedtag" title="The player chose this run’s seed">seeded</i>' : ''}</span>`;
+// (the player's own row: a smiley to pick the emoji shown before their name, emojiPanelHTML in settings.js)
+const EMO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="12.5" r="8.5"/><path d="M7.6 14.6c.9 1.3 2 1.9 3.4 1.9s2.5-.6 3.4-1.9"/><circle cx="8.3" cy="10.3" r=".6" class="f"/><circle cx="13.7" cy="10.3" r=".6" class="f"/><path d="M19.5 1.8v5M17 4.3h5"/></svg>';
+const emoBtn = r => r.id === LB.me && typeof emojiOn === 'function' && emojiOn()
+  ? `<button type="button" class="emo-btn" data-act="emojiEdit" aria-label="${LB.emoji ? 'Change' : 'Add'} your emoji" title="${LB.emoji ? 'Change' : 'Add'} your emoji">${EMO_ICON}</button>` : '';
+const lbName = r => `<span class="bname">${r.avatar ? `<img src="${esc(r.avatar)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="bn">${esc(r.name || 'Player')}</span>${emoBtn(r)}${r.id === LB.me ? ' <em>you</em>' : ''}${r.seeded ? ' <i class="seedtag" title="The player chose this run’s seed">seeded</i>' : ''}</span>`;
 // a stored hand, in rank order like the hand's Rank sort: low to high, Ace high, Jokers last
 const lbRankVal = ([rank]) => +rank === 0 ? 99 : +rank === 1 ? 14 : +rank;
 // The top hand in one row, cards slightly overlapping, with the game's combo brackets: straights above the cards,
@@ -787,7 +805,8 @@ function leaderboardHTML(){
     </div>`;
   const mine = per !== 'daily' && LB.me ? rows.findIndex(r => r.id === LB.me) : -1;
   const shareMine = mine >= 0 ? `<div class="lbshare">${shareBtn('board', `Share my #${mine + 1}`, 'btn gold-line', per)}</div>` : '';
-  return `${dailyCta}${toggle}${sub}${list}${shareMine}${per === 'daily' ? '' : handsHTML(per)}${foot}${per === 'daily' ? '' : seeded}`;
+  const emo = ui.emojiPick && typeof emojiOn === 'function' && emojiOn() ? emojiPanelHTML() : '';
+  return `${dailyCta}${toggle}${sub}${emo}${list}${shareMine}${per === 'daily' ? '' : handsHTML(per)}${foot}${per === 'daily' ? '' : seeded}`;
 }
 
 

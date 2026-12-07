@@ -223,6 +223,9 @@ document.addEventListener('click', e => {
     case 'share': shareMoment(t.dataset.v, t.dataset.p); return;
     case 'commentMoment': commentMoment(t.dataset.v, t.dataset.p, t); return;
     case 'shareChatGame': shareChatGame(); return;
+    case 'emojiPick': setEmoji(t.dataset.v || ''); return;
+    case 'emojiEdit': ui.emojiPick = !ui.emojiPick; render(); if (ui.emojiPick){ const p = document.querySelector('.emopanel'); if (p) p.scrollIntoView({ block:'nearest', behavior:'smooth' }); } return;
+    case 'emojiClose': ui.emojiPick = false; render(); return;
     case 'groupHow': ui.modalBack = 'joinGroup'; ui.modal = 'help'; break;
     case 'groupResults': openGroup(S.challenge); return;
     case 'playGroup': { const c = ui.groupCode; ui.modal = null; beginRun(null, c); return; }
@@ -339,6 +342,12 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'betNum' && e.key === 'Enter') e.target.blur(); });
 
+// Settings: the player's emoji, typed
+document.addEventListener('submit', e => {
+  if (!e.target.matches('[data-form="emoji"]')) return;
+  e.preventDefault();
+  setEmoji($('emojiInput').value);
+});
 // Settings: start a run from a typed seed
 document.addEventListener('submit', e => {
   if (!e.target.matches('[data-form="seed"]')) return;

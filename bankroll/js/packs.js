@@ -28,7 +28,28 @@ function currentPack(){
 }
 const isImgPack = pk => !!(packById(pk) || {}).img;
 // a picture pack's file for a card (S01 … C13, J for both Jokers) or its back
-const packSrc = (pk, c) => `img/packs/${pk}/${!c ? 'back' : c.rank === 0 ? 'J' : c.suit + String(c.rank).padStart(2, '0')}.svg`;
+const packPath = (pk, c) => `img/packs/${pk}/${!c ? 'back' : c.rank === 0 ? 'J' : c.suit + String(c.rank).padStart(2, '0')}.svg`;
+// …as the page uses it: the copy kept on this device once it's in (packStore), else the file on the server
+const packBlobs = new Map();
+const packSrc = (pk, c) => { const p = packPath(pk, c); return packBlobs.get(p) || p; };
+/* The picture decks are kept on the device (the page's own CacheStorage, which works where the offline helper sw.js
+   doesn't run, e.g. Telegram on iPhone): a deck comes down once, then opens instantly from the device. A deck whose
+   art changes needs a new PACK_STORE name. */
+const PACK_STORE = 'bankroll-packs-v1';
+async function packStored(path){
+  let cache = null;
+  try { if (typeof caches !== 'undefined' && window.isSecureContext) cache = await caches.open(PACK_STORE); } catch(e){}
+  let res = null;
+  try { res = cache && await cache.match(path); } catch(e){}
+  if (!res){
+    res = await fetch(path);
+    if (!res.ok) throw new Error('pack picture ' + res.status);
+    try { if (cache) await cache.put(path, res.clone()); } catch(e){}
+  }
+  const url = URL.createObjectURL(await res.blob());
+  packBlobs.set(path, url);
+  return url;
+}
 // a card of a picture pack: the whole face is the picture (corners included), the Jokers too. Under it, a plain face
 // (the rank and suit in the pack's colours), so a card whose picture hasn't arrived yet never shows as a blank
 function imgCardInner(c, pk){
@@ -66,18 +87,24 @@ let tablePk = null;                                   // the deck the table is d
 function packSrcs(pk){
   const all = f => ['S', 'H', 'D', 'C'].flatMap(s => Array.from({ length:13 }, (_, i) => f({ rank:i + 1, suit:s })));
   return pk === 'tarot' ? all(tarotSrc).concat(['img/tarot/JR.webp', 'img/tarot/JB.webp'])
-    : isImgPack(pk) ? all(c => packSrc(pk, c)).concat([packSrc(pk), packSrc(pk, { rank:0 })])   // a picture pack: every card, its Joker and its back
+    : isImgPack(pk) ? all(c => packPath(pk, c)).concat([packPath(pk), packPath(pk, { rank:0 })])   // a picture pack: every card, its Joker and its back
     : ['J', 'Q', 'K'].flatMap(R => ['S', 'H', 'D', 'C'].map(s => `img/classic/${R}${s}.webp`)); // Classic: its court pictures
 }
 // every picture of a deck, downloaded and decoded (kept, so they stay ready); resolves when all are in (or failed)
 function loadPack(pk){
   if (packLoads[pk]) return packLoads[pk];
-  packLoads[pk] = Promise.all(packSrcs(pk).map(src => new Promise(res => {
+  const pic = isImgPack(pk);
+  packLoads[pk] = Promise.all(packSrcs(pk).map(path => (pic ? packStored(path).catch(() => path) : Promise.resolve(path)).then(src => new Promise(res => {
     const im = new Image(); im.decoding = 'async';
     const done = () => { COURT_IMGS.push(im); res(); };
     im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(done);
     im.onerror = done; im.src = src;
-  }))).then(() => { packReadySet.add(pk); });
+  })))).then(() => {
+    // the back, as kept on the device (the colours' style sheet points at the server's file)
+    const back = packBlobs.get(packPath(pk));
+    if (pic && back){ const st = document.createElement('style'); st.textContent = `.card.pk-${pk}.imgback{background-image:url(${back}),linear-gradient(160deg,${packById(pk).back[0]},${packById(pk).back[1]})}`; document.head.appendChild(st); }
+    packReadySet.add(pk);
+  });
   return packLoads[pk];
 }
 const packReady = pk => !(isImgPack(pk) || pk === 'tarot') || packReadySet.has(pk);
