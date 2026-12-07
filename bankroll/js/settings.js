@@ -58,10 +58,10 @@ function setPref(k, v){
 
 const LOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
 /* ---------- the player's emoji ----------
-   Signed-in players (website, Telegram) can put an emoji before their name on the boards and in the bot's messages:
-   any one emoji, typed with the device's emoji keyboard, or one of the quick picks, from the smiley on their own row of
-   a leaderboard. Kept with the account (bankroll_set_emoji). */
-const EMOJI_PICKS = ['😎', '🦊', '🐯', '🦁', '🐼', '🐸', '🦄', '🐙', '🔥', '⚡', '🌟', '🍀', '🎯', '🎲', '🃏', '💰', '💎', '👑', '🚀', '🌈', '🍕', '☕', '🏆', '🤠'];
+   Signed-in players (website, Telegram) can put an emoji after their name on the boards and in the bot's messages: one
+   of the quick picks, or any one emoji (More: a small box that takes only emoji), from the smiley on their own row of a
+   leaderboard, or from the emoji itself once they have one. Kept with the account (bankroll_set_emoji). */
+const EMOJI_PICKS = ['😎', '🦊', '🐯', '🦁', '🐼', '🐸', '🦄', '🐙', '🔥', '⚡', '🌟', '🍀', '🎯', '🎲', '🃏', '💰', '💎', '👑', '🚀', '🌈', '🍕', '☕', '🏆'];
 const emojiOn = () => typeof LB !== 'undefined' && LB.kind === 'supabase' && LB.signedIn && !!LB.backend && LB.backend.saveEmoji && !onPortal();
 // exactly one emoji (a flag, a skin tone, a family … each counts as one), else null
 function oneEmoji(text){
@@ -73,28 +73,43 @@ function oneEmoji(text){
   try { one = [...new Intl.Segmenter(undefined, { granularity:'grapheme' }).segment(t)].length === 1; } catch(e){}
   return one && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(t) ? t : null;
 }
-// the picker, opened from the smiley on the player's own row of a leaderboard (leaderboard.js: lbName)
+// what the More box keeps of what was typed: the last emoji in it (letters, digits and the rest are dropped), or ''
+function lastEmoji(text){
+  const t = String(text || '');
+  let parts;
+  try { parts = [...new Intl.Segmenter(undefined, { granularity:'grapheme' }).segment(t)].map(x => x.segment); }
+  catch(e){ parts = t.match(/\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*)*|[#*0-9]\uFE0F?\u20E3|./gsu) || []; }
+  for (let i = parts.length - 1; i >= 0; i--){
+    const p = parts[i];
+    if (/^[\p{L}\p{N}\p{P}\s]/u.test(p) && !/\u20E3/.test(p)) continue;   // (a keycap 1️⃣ is an emoji; a plain 1 isn't)
+    const e = oneEmoji(p); if (e) return e;
+  }
+  return '';
+}
+// the picker, opened from the player's own row of a leaderboard (leaderboard.js: emoBtn)
 function emojiPanelHTML(){
-  const cur = LB.emoji || '';
+  const cur = LB.emoji || '', more = !!ui.emojiMore, extra = cur && !EMOJI_PICKS.includes(cur) ? cur : '';
   return `<div class="emopanel" role="group" aria-label="Your emoji">
-    <div class="emo-head"><span><b>Your emoji</b><small>Shown before your name on the leaderboards and in Telegram</small></span>
+    <div class="emo-head"><span><b>Your emoji</b><small>Shown after your name on the leaderboards and in Telegram</small></span>
       <button type="button" class="emo-x" data-act="emojiClose" aria-label="Close">✕</button></div>
-    <form class="emojirow" data-form="emoji">
-      <input id="emojiInput" class="emoji-in" value="${esc(cur)}" placeholder="🙂" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Your emoji">
-      <button class="btn gold" type="submit">Save</button>
-      ${cur ? '<button type="button" class="btn" data-act="emojiPick" data-v="">Remove</button>' : ''}</form>
-    <div class="emoji-picks" role="group" aria-label="Quick picks">${EMOJI_PICKS.map(e => `<button type="button" class="ep" data-act="emojiPick" data-v="${e}" aria-pressed="${e === cur}" aria-label="${e}">${e}</button>`).join('')}</div>
-    <p class="snote" id="emojiMsg">Any emoji: tap the box and use your emoji keyboard.</p></div>`;
+    <div class="emoji-picks" role="group" aria-label="Pick an emoji">${(extra ? [extra, ...EMOJI_PICKS] : EMOJI_PICKS).map(e => `<button type="button" class="ep" data-act="emojiPick" data-v="${esc(e)}" aria-pressed="${e === cur}" aria-label="${esc(e)}">${esc(e)}</button>`).join('')}<button type="button" class="ep more" data-act="emojiMore" aria-expanded="${more}" aria-label="More emoji" title="Any emoji"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
+    ${cur ? '<div class="emo-foot"><button type="button" class="btn" data-act="emojiPick" data-v="">Remove my emoji</button></div>' : ''}
+    ${more ? '' : '<p class="snote" id="emojiMsg" role="status"></p>'}
+    ${more ? `<div class="emo-more" role="dialog" aria-label="Any emoji">
+      <form data-form="emoji"><b>Any emoji</b>
+        <input id="emojiInput" class="emoji-in" value="" placeholder="🙂" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" inputmode="text" aria-label="One emoji">
+        <small id="emojiMsg" role="status">Open your emoji keyboard and pick one</small>
+        <span class="emo-more-btns"><button type="button" class="btn" data-act="emojiMore">Cancel</button><button class="btn gold" type="submit">Save</button></span></form></div>` : ''}</div>`;
 }
 async function setEmoji(text){
   const msg = $('emojiMsg'), say = (t, bad) => { if (msg){ msg.textContent = t; msg.classList.toggle('err', !!bad); } };
   const e = text === '' ? '' : oneEmoji(text);
-  if (e === null){ say('Just one emoji, please', true); return; }
+  if (e === null){ say('Pick one emoji', true); return; }
   if (e === (LB.emoji || '')){ say(e ? 'That is your emoji' : 'No emoji'); return; }
   say('Saving…');
   const ok = await LB.backend.saveEmoji(e);
   if (!ok){ say('Couldn’t save it. Try again in a moment.', true); return; }
-  ui.emojiPick = false; render();
+  ui.emojiPick = false; ui.emojiMore = false; render();
   toast(e ? `${e} is your emoji now` : 'Emoji removed');
 }
 

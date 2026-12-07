@@ -229,12 +229,12 @@ const supabaseBackend = {
       const bad = [today, todayHands, week, weekHands, daily].find(r => r.error);
       if (bad) throw bad.error;
       if (seeded !== LB.seeded) return;                       // the toggle changed while this was loading
-      const row = r => ({ id:r.user_id, name:r.username || 'Player', avatar:r.avatar_url, level:r.level, peak:+r.peak, biggestWin:+r.biggest_win, seeded:!!r.seeded });
-      const hand = r => ({ id:r.user_id, name:r.username || 'Player', avatar:r.avatar_url, mult:+r.mult, seeded:!!r.seeded, powers:(r.hand && r.hand.powers) || [],
+      const row = r => ({ id:r.user_id, name:r.username || 'Player', emoji:r.emoji || '', avatar:r.avatar_url, level:r.level, peak:+r.peak, biggestWin:+r.biggest_win, seeded:!!r.seeded });
+      const hand = r => ({ id:r.user_id, name:r.username || 'Player', emoji:r.emoji || '', avatar:r.avatar_url, mult:+r.mult, seeded:!!r.seeded, powers:(r.hand && r.hand.powers) || [],
         cards:(r.hand && r.hand.cards) || [], labels:(r.hand && r.hand.labels) || [], pack:(r.hand && r.hand.pack) || null, at:Date.parse(r.achieved_at) || 0 });
       LB.boards.today = (today.data || []).map(row); LB.boards.week = (week.data || []).map(row);
       LB.hands.today = (todayHands.data || []).map(hand); LB.hands.week = (weekHands.data || []).map(hand);
-      LB.boards.daily = ((daily.data && daily.data.players) || []).map(r => ({ id:r.user_id, name:r.name || 'Player', avatar:r.avatar_url || null, level:r.level, peak:+r.peak, biggestWin:+r.biggest_win, seeded:false, bestHand:r.best_hand || null,
+      LB.boards.daily = ((daily.data && daily.data.players) || []).map(r => ({ id:r.user_id, name:r.name || 'Player', emoji:r.emoji || '', avatar:r.avatar_url || null, level:r.level, peak:+r.peak, biggestWin:+r.biggest_win, seeded:false, bestHand:r.best_hand || null,
         playing:!r.finished && Date.now() - (Date.parse(r.at) || 0) < 30 * 60e3 }));   // (not touched for half an hour: gone, not playing)
       LB.hands.daily = [];
       LB.state = 'ready';
@@ -250,7 +250,7 @@ const supabaseBackend = {
       const all = !error && !!(data && data.unlock_all);
       const best = !error && data && +data.best_level > 0 ? Math.floor(+data.best_level) : 0;   // the account's best level, on any device
       if (all !== !!LB.unlockAll || best !== (LB.bestLevel || 0)){ LB.unlockAll = all; LB.bestLevel = best; applyPrefs(); if (typeof render === 'function' && S) render(); }
-      // the player's emoji (shown before their name on the boards: Settings)
+      // the player's emoji (shown after their name on the boards)
       if (!error && data){ const e = typeof data.emoji === 'string' ? data.emoji : ''; if (e !== (LB.emoji || '')){ LB.emoji = e; if (ui.modal === 'settings') render(); } }
       // the deck kept with the account: it's used here too; a choice made on this device the server doesn't have yet goes up
       const kept = !error && data && typeof data.pack === 'string' && /^[a-z]{2,16}$/.test(data.pack) ? data.pack : null;
@@ -696,11 +696,19 @@ function resetIn(){
   const m = Math.round((next - now) / 60000);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 }
-// (the player's own row: a smiley to pick the emoji shown before their name, emojiPanelHTML in settings.js)
+// The player's emoji, after the name (the board sends 'Name 🦊' and the emoji on its own). On their own row it's a button
+// that opens the picker (emojiPanelHTML in settings.js): the emoji itself, or a smiley-plus when there's none yet.
 const EMO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="12.5" r="8.5"/><path d="M7.6 14.6c.9 1.3 2 1.9 3.4 1.9s2.5-.6 3.4-1.9"/><circle cx="8.3" cy="10.3" r=".6" class="f"/><circle cx="13.7" cy="10.3" r=".6" class="f"/><path d="M19.5 1.8v5M17 4.3h5"/></svg>';
-const emoBtn = r => r.id === LB.me && typeof emojiOn === 'function' && emojiOn()
-  ? `<button type="button" class="emo-btn" data-act="emojiEdit" aria-label="${LB.emoji ? 'Change' : 'Add'} your emoji" title="${LB.emoji ? 'Change' : 'Add'} your emoji">${EMO_ICON}</button>` : '';
-const lbName = r => `<span class="bname">${r.avatar ? `<img src="${esc(r.avatar)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="bn">${esc(r.name || 'Player')}</span>${emoBtn(r)}${r.id === LB.me ? ' <em>you</em>' : ''}${r.seeded ? ' <i class="seedtag" title="The player chose this run’s seed">seeded</i>' : ''}</span>`;
+const nameOnly = (name, emoji) => { const n = String(name || 'Player'); return emoji && n.endsWith(' ' + emoji) ? n.slice(0, -(emoji.length + 1)) || 'Player' : n; };
+const emoBtn = r => {
+  if (r.id === LB.me && typeof emojiOn === 'function' && emojiOn()){
+    const e = LB.emoji || '';
+    return e ? `<button type="button" class="emo-btn has" data-act="emojiEdit" aria-label="Your emoji ${esc(e)}: change it" title="Change your emoji">${esc(e)}</button>`
+      : `<button type="button" class="emo-btn" data-act="emojiEdit" aria-label="Add your emoji" title="Add your emoji">${EMO_ICON}</button>`;
+  }
+  return r.emoji ? `<span class="emo" aria-hidden="true">${esc(r.emoji)}</span>` : '';
+};
+const lbName = r => `<span class="bname">${r.avatar ? `<img src="${esc(r.avatar)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="bn">${esc(nameOnly(r.name, r.emoji))}</span>${r.id === LB.me ? ' <em>you</em>' : ''}${r.seeded ? ' <i class="seedtag" title="The player chose this run’s seed">seeded</i>' : ''}${emoBtn(r)}</span>`;
 // a stored hand, in rank order like the hand's Rank sort: low to high, Ace high, Jokers last
 const lbRankVal = ([rank]) => +rank === 0 ? 99 : +rank === 1 ? 14 : +rank;
 // The top hand in one row, cards slightly overlapping, with the game's combo brackets: straights above the cards,

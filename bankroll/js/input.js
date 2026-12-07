@@ -224,8 +224,9 @@ document.addEventListener('click', e => {
     case 'commentMoment': commentMoment(t.dataset.v, t.dataset.p, t); return;
     case 'shareChatGame': shareChatGame(); return;
     case 'emojiPick': setEmoji(t.dataset.v || ''); return;
-    case 'emojiEdit': ui.emojiPick = !ui.emojiPick; render(); if (ui.emojiPick){ const p = document.querySelector('.emopanel'); if (p) p.scrollIntoView({ block:'nearest', behavior:'smooth' }); } return;
-    case 'emojiClose': ui.emojiPick = false; render(); return;
+    case 'emojiMore': ui.emojiMore = !ui.emojiMore; render(); if (ui.emojiMore){ const i = $('emojiInput'); if (i) i.focus(); } return;
+    case 'emojiEdit': ui.emojiPick = !ui.emojiPick; ui.emojiMore = false; render(); if (ui.emojiPick){ const p = document.querySelector('.emopanel'); if (p) p.scrollIntoView({ block:'nearest', behavior:'smooth' }); } return;
+    case 'emojiClose': ui.emojiPick = false; ui.emojiMore = false; render(); return;
     case 'groupHow': ui.modalBack = 'joinGroup'; ui.modal = 'help'; break;
     case 'groupResults': openGroup(S.challenge); return;
     case 'playGroup': { const c = ui.groupCode; ui.modal = null; beginRun(null, c); return; }
@@ -342,11 +343,18 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'betNum' && e.key === 'Enter') e.target.blur(); });
 
-// Settings: the player's emoji, typed
+// The player's emoji, typed in the More box: it keeps only one emoji, the last one typed
+document.addEventListener('input', e => {
+  if (e.target.id !== 'emojiInput' || e.isComposing) return;
+  const v = lastEmoji(e.target.value);
+  if (v !== e.target.value) e.target.value = v;
+});
 document.addEventListener('submit', e => {
   if (!e.target.matches('[data-form="emoji"]')) return;
   e.preventDefault();
-  setEmoji($('emojiInput').value);
+  const v = $('emojiInput').value;
+  if (!v){ const m = $('emojiMsg'); if (m){ m.textContent = 'Type an emoji first'; m.classList.add('err'); } return; }
+  setEmoji(v);
 });
 // Settings: start a run from a typed seed
 document.addEventListener('submit', e => {

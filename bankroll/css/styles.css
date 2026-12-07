@@ -1500,22 +1500,39 @@ html.tight2 .dock .row > .btn{flex:1 1 0;min-width:0;padding-left:8px;padding-ri
 html.tight2 .dock .btn .bl small{white-space:normal;line-height:1.15}
 html.tight2 .dock .btn kbd{display:none}
 
-/* The player's emoji: the smiley on their own leaderboard row, and the picker it opens above the board */
-.emo-btn{flex:none;width:26px;height:26px;padding:0;border-radius:50%;border:1px dashed var(--brass);background:transparent;color:var(--brass-hi);
-  display:grid;place-items:center;cursor:pointer}
+/* The player's emoji: after the name on the boards; on the player's own row a button (the emoji, or a smiley-plus), and
+   the picker it opens above the board, with a More box for any emoji */
+.bname .emo{flex:none;margin-left:auto;font-size:17px;line-height:1;font-weight:400}
+.emo-btn{flex:none;margin-left:auto;width:28px;height:28px;padding:0;border-radius:50%;border:1px dashed var(--brass);background:transparent;color:var(--brass-hi);
+  display:grid;place-items:center;cursor:pointer;font-size:17px;line-height:1;font-weight:400}
+.emo-btn.has{border:1px solid transparent}
+.emo-btn.has:hover,.emo-btn.has:focus-visible{border-color:var(--brass)}
 .emo-btn:hover{background:rgba(245,217,140,.14)}
 .emo-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .emo-btn svg .f{fill:currentColor;stroke:none}
-.emopanel{margin:10px 0;padding:12px;border-radius:14px;border:1px solid var(--brass-dim);background:linear-gradient(180deg,rgba(217,171,76,.12),rgba(217,171,76,.03))}
+.emopanel{position:relative;margin:10px 0;padding:12px;border-radius:14px;border:1px solid var(--brass-dim);background:linear-gradient(180deg,rgba(217,171,76,.12),rgba(217,171,76,.03))}
 .emo-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .emo-head b{display:block;font-size:14px}
 .emo-head small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .emo-x{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);padding:0;cursor:pointer}
-.emojirow{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.emojirow .btn{min-height:44px}
-.emojirow .emoji-in{width:64px;height:44px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--inset);color:var(--text);
-  font-size:24px;text-align:center;padding:0;box-sizing:border-box}
-.emojirow .emoji-in:focus{outline:2px solid var(--brass-hi);outline-offset:1px}
 .emoji-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.emoji-picks .ep{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:21px;line-height:1;padding:0;display:grid;place-items:center}
+.emoji-picks .ep{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:21px;line-height:1;padding:0;display:grid;place-items:center;cursor:pointer}
 .emoji-picks .ep[aria-pressed="true"]{border-color:var(--brass-hi);background:rgba(245,217,140,.16)}
+.emoji-picks .ep.more{color:var(--brass-hi);border-style:dashed;border-color:var(--brass)}
+.emoji-picks .ep.more svg{width:20px;height:20px;fill:currentColor}
+.emoji-picks .ep.more[aria-expanded="true"]{background:rgba(245,217,140,.16)}
+.emo-foot{margin-top:10px}
+.emo-foot .btn{min-height:36px;font-size:13px}
+.emopanel > .snote:empty{display:none}
+.emo-more{position:absolute;inset:0;display:grid;place-items:center;padding:12px;border-radius:14px;background:rgba(6,20,15,.72);backdrop-filter:blur(2px);z-index:2}
+.emo-more form{display:flex;flex-direction:column;align-items:center;gap:8px;width:min(260px,100%);padding:14px;border-radius:14px;border:1px solid var(--brass);
+  background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.emo-more b{font-size:14px}
+.emo-more small{font-size:12px;color:var(--muted);text-align:center}
+.emo-more small.err{color:var(--debt)}
+.emo-more .emoji-in{width:72px;height:56px;border-radius:12px;border:1px solid var(--line);background:var(--inset);color:var(--text);
+  font-size:32px;text-align:center;padding:0;box-sizing:border-box;caret-color:transparent}
+.emo-more .emoji-in::placeholder{opacity:.3}
+.emo-more .emoji-in:focus{outline:2px solid var(--brass-hi);outline-offset:1px}
+.emo-more-btns{display:flex;gap:8px;width:100%}
+.emo-more-btns .btn{flex:1;min-height:40px}
