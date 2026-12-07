@@ -89,6 +89,21 @@ function tablePack(){
 }
 // a new hand (flow.js), or the game shown: change to the chosen deck if it's ready
 function syncTablePack(){ const want = currentPack(); tablePk = packReady(want) ? want : (tablePk || 'classic'); if (!packReady(want)) loadPack(want); }
+// the chosen deck came in after the game was shown (a slow connection): until the player first touches the game it
+// can still change without changing anything in front of them, so it does straight away rather than at the next hand
+let tableTouched = false;
+if (typeof document !== 'undefined'){
+  const touched = () => { tableTouched = true; };
+  document.addEventListener('pointerdown', touched, { capture:true, once:true });
+  document.addEventListener('keydown', touched, { capture:true, once:true });
+}
+function packLateSwap(){
+  const want = currentPack();
+  loadPack(want).then(() => {
+    if (tableTouched || currentPack() !== want || tablePk === want) return;
+    tablePk = want; if (typeof applyPrefs === 'function') applyPrefs(); if (typeof render === 'function' && S) render();
+  });
+}
 // the deck just picked in Settings: shown as soon as it's in
 function choosePack(pk){ loadPack(pk).then(() => { if (currentPack() === pk && tablePk !== pk){ tablePk = pk; applyPrefs(); if (typeof render === 'function' && S) render(); } }); }
 function preloadCourts(){ loadPack(currentPack()); loadPack('classic'); }

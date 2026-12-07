@@ -63,6 +63,7 @@ async function revealWhenReady(){
     // starts with the Classic deck and changes to the chosen one at a new hand
     await wait(loadPack(currentPack()), Math.max(150, 2600 - (Date.now() - t0)));
     syncTablePack();
+    packLateSwap();                                        // (still loading: it changes as soon as it's in, if untouched)
     render();                                              // (the account's packs or run may have changed the table)
     await wait(cardPictures(document.getElementById('app')), Math.max(150, 2800 - (Date.now() - t0)));
   } catch(e){}
