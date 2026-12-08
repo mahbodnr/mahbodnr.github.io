@@ -363,6 +363,7 @@ function cashOut(force){
    it calls check the phase themselves, so a replayed log can only ever make legal moves. */
 function act(type, arg){
   if (!S || S.phase === 'over') return;
+  if (typeof movesMade !== 'undefined') movesMade++;   // (packs.js: a deck that comes in late changes only before the first move)
   if (Array.isArray(S.log)) S.log.push(arg === undefined ? [type] : [type, arg]);
   switch (type){
     case 'deal':    S.betInput = Math.floor(Number(arg)) || 1; deal(); break;

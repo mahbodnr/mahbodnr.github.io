@@ -802,9 +802,9 @@ function render(){
   if (ui.shake){ ui.shake = false; shakeApp(); }
   if (ui.say){ announce(ui.say); ui.say = null; }
   if (ui.upkeepFx){ ui.upkeepFx = false; upkeepShortFx(); }
-  scheduleComboLinks();
+  scheduleComboLinks();                             // (before fitting: they take room under the hand)
   startFire();
-  fitHeight();                                      // nothing to scroll to on a phone (fx.js)
+  if (fitHeight()) drawComboLinks();                // nothing to scroll to on a phone (fx.js); the links follow new sizes
   tutorialTick();
   if (!S.intro) store(SAVE_KEY, S);   // the introduction's practice run is never saved
 }

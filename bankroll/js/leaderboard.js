@@ -247,9 +247,12 @@ const supabaseBackend = {
   async loadFlags(){
     try {
       const { data, error } = await this.client.rpc('bankroll_my_flags');
+      if (!error && data) LB.flagsIn = true;                         // (bestLevel: the server's word from now on)
       const all = !error && !!(data && data.unlock_all);
       const best = !error && data && +data.best_level > 0 ? Math.floor(+data.best_level) : 0;   // the account's best level, on any device
       if (all !== !!LB.unlockAll || best !== (LB.bestLevel || 0)){ LB.unlockAll = all; LB.bestLevel = best; applyPrefs(); if (typeof render === 'function' && S) render(); }
+      // kept on the device too, so the next opening knows the player's decks before the server answers
+      if (!error && data && (!!prefs.acctAll !== all || (prefs.acctBest || 0) !== best)){ prefs.acctAll = all; prefs.acctBest = best; store(PREF_KEY, prefs); }
       // the player's emoji (shown after their name on the boards)
       if (!error && data){ const e = typeof data.emoji === 'string' ? data.emoji : ''; if (e !== (LB.emoji || '')){ LB.emoji = e; if (ui.modal === 'settings') render(); } }
       // the deck kept with the account: it's used here too; a choice made on this device the server doesn't have yet goes up
@@ -260,6 +263,7 @@ const supabaseBackend = {
         if (typeof preloadCourts === 'function') preloadCourts();
         if (typeof render === 'function' && S) render();
       }
+      if (typeof packLateSwap === 'function') packLateSwap();           // (the deck may be the player's only now)
     } catch(e){}
   },
   // the player's emoji, or '' for none: true when the server took it

@@ -106,9 +106,11 @@ function fitHeight(){
   };
   // still too tall at the smallest cards (a short screen with the challenge bar, a third button…): the rest of the game
   // gets more compact, a step at a time, so it never runs off the screen (it would jump about as it tried to fit)
+  const was = r.style.getPropertyValue('--chrome-add') + r.className;
   r.classList.remove('tight1', 'tight2');
   shrink();
   for (const step of ['tight1', 'tight2']){ if (over() <= 0) break; r.classList.add(step); shrink(); }
+  return was !== r.style.getPropertyValue('--chrome-add') + r.className;      // (the sizes changed)
 }
 // a CSS length as the page works it out, in px
 let fitProbeEl = null;
@@ -121,7 +123,7 @@ window.addEventListener('resize', () => { if (typeof S !== 'undefined' && S) fit
 // …and whenever the game's content changes height by itself (a bar that appears once something has loaded, fonts)
 if (typeof ResizeObserver === 'function'){
   let fitQueued = false;
-  const fitSoon = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; if (typeof S !== 'undefined' && S) fitHeight(); }); };
+  const fitSoon = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; if (typeof S !== 'undefined' && S && fitHeight()) drawComboLinks(); }); };
   const watchApp = () => { const app = document.querySelector('.app'); if (app) new ResizeObserver(fitSoon).observe(app); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchApp); else watchApp();
 }
@@ -391,9 +393,11 @@ function drawComboLinks(){
 }
 let linkTimer = null;
 function scheduleComboLinks(){
-  // draw now, and again once the deal/flip animations have settled
-  requestAnimationFrame(drawComboLinks);
-  clearTimeout(linkTimer); linkTimer = setTimeout(drawComboLinks, dur(650));
+  // draw now (before the game is fitted to the screen: the links make room under the hand, and drawn a frame later the
+  // game was a little too tall for a moment, then fitted again: it jumped after every new hand), and again once the
+  // deal/flip animations have settled
+  drawComboLinks();
+  clearTimeout(linkTimer); linkTimer = setTimeout(() => { if (S) drawComboLinks(); }, dur(650));
 }
 window.addEventListener('resize', () => { if (S) scheduleComboLinks(); });
 

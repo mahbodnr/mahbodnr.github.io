@@ -10,7 +10,10 @@ const FELTS = [
 ];
 // (a tester account has every pack: LB.unlockAll, from the server)
 // (the account's best level, from the server, counts too: packs follow the player to another device)
-const bestLevel = () => (typeof LB !== 'undefined' && LB.unlockAll) ? 999 : Math.max((prefs.record && prefs.record.level) || 1, (typeof LB !== 'undefined' && LB.bestLevel) || 1, S ? lvl() : 1);
+// (the account's, as last heard from the server, until it answers: prefs.acctAll / acctBest)
+const acctKnown = () => typeof LB !== 'undefined' && LB.flagsIn;
+const bestLevel = () => (typeof LB !== 'undefined' && LB.unlockAll) || (!acctKnown() && prefs.acctAll) ? 999
+  : Math.max((prefs.record && prefs.record.level) || 1, (typeof LB !== 'undefined' && LB.bestLevel) || 1, acctKnown() ? 1 : prefs.acctBest || 1, S ? lvl() : 1);
 const isUnlocked = item => !!item && bestLevel() >= item.level;
 
 function effectiveTheme(){
@@ -58,11 +61,11 @@ function setPref(k, v){
 
 const LOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
 /* ---------- the player's emoji ----------
-   Signed-in players (website, Telegram) can put an emoji after their name on the boards and in the bot's messages: one
+   Signed-in players (website, Telegram, Reddit) can put an emoji after their name on the boards and in the bot's messages: one
    of the quick picks, or any one emoji (More: a small box that takes only emoji), from the smiley on their own row of a
    leaderboard, or from the emoji itself once they have one. Kept with the account (bankroll_set_emoji). */
 const EMOJI_PICKS = ['😎', '🦊', '🐯', '🦁', '🐼', '🐸', '🦄', '🐙', '🔥', '⚡', '🌟', '🍀', '🎯', '🎲', '🃏', '💰', '💎', '👑', '🚀', '🌈', '🍕', '☕', '🏆'];
-const emojiOn = () => typeof LB !== 'undefined' && LB.kind === 'supabase' && LB.signedIn && !!LB.backend && LB.backend.saveEmoji && !onPortal();
+const emojiOn = () => typeof LB !== 'undefined' && LB.kind === 'supabase' && LB.signedIn && !!LB.backend && LB.backend.saveEmoji && (!onPortal() || PORTAL === 'reddit');   // (Reddit: kept by its own server)
 // exactly one emoji (a flag, a skin tone, a family … each counts as one), else null
 function oneEmoji(text){
   const t = String(text || '').trim();
