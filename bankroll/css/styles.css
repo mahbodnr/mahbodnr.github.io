@@ -448,6 +448,9 @@ html.light .pslot{background:rgba(0,0,0,.25)}
 .btn.warn small{color:var(--debt);opacity:1}
 .btn.power{border-color:var(--brass);background:linear-gradient(180deg,rgba(217,171,76,.2),rgba(217,171,76,.08))}
 .btn.grow{flex:1 1 130px}
+/* Throw away and Deal: the two choices of every hand, a little bigger */
+.btn.big{min-height:56px;font-size:16.5px}
+.btn.big svg{transform:scale(1.1)}
 .btn.blocked{filter:saturate(.55) brightness(.92)}
 
 /* bet: stepper and quick bets on one row, the slider under them */
@@ -1495,6 +1498,7 @@ html.tight1 .playbar .pb-btn{padding:4px 10px}
 html.tight1 .dock{padding-top:8px;gap:5px}
 html.tight1 .dock-in{gap:5px}
 html.tight1 .dock .btn{min-height:40px;padding-top:5px;padding-bottom:5px}
+html.tight1 .dock .btn.big{min-height:46px}
 html.tight2 .dock .row{flex-wrap:nowrap}
 html.tight2 .dock .row > .btn{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px;gap:6px}
 html.tight2 .dock .btn .bl small{white-space:normal;line-height:1.15}

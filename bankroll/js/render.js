@@ -380,8 +380,8 @@ function renderDock(){
           <input type="range" id="betRange" min="0" max="${RN}" step="1" value="${betToPos(b)}" aria-label="Bet slider" ${S.coins <= 1 ? 'disabled' : ''}>
         </div></div>
         <div class="row">
-          <button class="btn grow" data-act="throw" ${ui.throwing ? 'disabled' : ''}>${ico('throw')}${bl('Throw away')}${kbd('T')}</button>
-          <button class="btn gold grow" data-act="deal" ${ui.throwing ? 'disabled' : ''}>${ico('deal')}${bl('Deal')}${kbd('D')}</button>
+          <button class="btn grow big" data-act="throw" ${ui.throwing ? 'disabled' : ''}>${ico('throw')}${bl('Throw away')}${kbd('T')}</button>
+          <button class="btn gold grow big" data-act="deal" ${ui.throwing ? 'disabled' : ''}>${ico('deal')}${bl('Deal')}${kbd('D')}</button>
         </div>`;
       break;
     }

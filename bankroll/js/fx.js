@@ -106,12 +106,19 @@ function fitHeight(){
   };
   // still too tall at the smallest cards (a short screen with the challenge bar, a third button…): the rest of the game
   // gets more compact, a step at a time, so it never runs off the screen (it would jump about as it tried to fit)
+  // once a compact step was needed it stays for the run on this screen (its size, safe areas and challenge row): a hand with combo links needs a little
+  // more room than one without, and the daily row and dock changed size back and forth with every new hand
+  const key = `${innerWidth}x${vh}|${fitProbe('var(--safe-y, 0px)')}|${S && S.runId || ''}|${!!document.querySelector('.playbar')}`;
+  if (key !== fitTight.key){ fitTight.key = key; fitTight.min = 0; }
   const was = r.style.getPropertyValue('--chrome-add') + r.className;
-  r.classList.remove('tight1', 'tight2');
+  const steps = ['tight1', 'tight2'];
+  r.classList.remove(...steps);
+  steps.slice(0, fitTight.min).forEach(c => r.classList.add(c));
   shrink();
-  for (const step of ['tight1', 'tight2']){ if (over() <= 0) break; r.classList.add(step); shrink(); }
+  for (const step of steps.slice(fitTight.min)){ if (over() <= 0) break; r.classList.add(step); shrink(); fitTight.min++; }
   return was !== r.style.getPropertyValue('--chrome-add') + r.className;      // (the sizes changed)
 }
+const fitTight = { key:'', min:0 };
 // a CSS length as the page works it out, in px
 let fitProbeEl = null;
 function fitProbe(len){
