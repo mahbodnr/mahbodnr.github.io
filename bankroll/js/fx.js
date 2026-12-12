@@ -68,7 +68,7 @@ function fitScreen(){
   const z = w >= 1080 && h > 720 ? Math.max(1, Math.min(w / FIT_W, h / FIT_H, 3)) : 1;
   ZK = Math.floor(z * 100) / 100;
   const r = document.documentElement;
-  r.classList.toggle('zoomed', ZK > 1); r.classList.remove('fitzoom');     // (fitHeight zooms out again if it must)
+  r.classList.toggle('zoomed', ZK > 1);
   r.style.setProperty('--z', String(ZK));
 }
 fitScreen();
@@ -94,13 +94,13 @@ function fitHeight(settle){
   // the game's own height (its stretchy table not stretched to fill the screen), where it ends in the layout, not on
   // screen: scrolled (or bouncing, on iPhones) it shows higher up
   const over = () => { const b = document.body;
-    return Math.ceil(b.getBoundingClientRect().top + b.clientTop + app.offsetTop * ZK + app.getBoundingClientRect().height - vh); };
+    return Math.ceil(b.getBoundingClientRect().top + b.clientTop + app.offsetTop + app.getBoundingClientRect().height - vh); };
   const hand = typeof S !== 'undefined' && S && document.getElementById('hand');
   const tryAdd = add => { if (add) r.style.setProperty('--chrome-add', add + 'px'); else r.style.removeProperty('--chrome-add');
     // the combo links make room under the hand: drawn again when that room would change at this size (rows, spacing)
     if (hand && linkLayout() !== linkLayoutDrawn) drawComboLinks();
     return over() <= 0; };
-  const zoom = z => { ZK = z; r.style.setProperty('--z', String(z)); r.classList.toggle('fitzoom', z < 1); };
+  const zoom = z => { fitTight.zNow = z; r.style.setProperty('--fz', String(z)); r.classList.toggle('fitzoom', z < 1); };
 
   const key = `${innerWidth}x${vh}|${fitProbe('var(--safe-y, 0px)')}|${S && S.runId || ''}|${!!document.querySelector('.playbar')}`;
   if (key !== fitTight.key){ fitTight.key = key; fitTight.min = 0; fitTight.sig = ''; }
@@ -109,7 +109,7 @@ function fitHeight(settle){
   // than it was: whatever made it taller can't then flip it back and forth (a fresh draw is sized afresh)
   const same = settle && sig && sig === fitTight.sig;
   const floor = same ? fitTight.add : 0;
-  const was = r.style.getPropertyValue('--chrome-add') + r.className + ZK;
+  const was = r.style.getPropertyValue('--chrome-add') + r.className + fitTight.zNow;
   const steps = ['tight1', 'tight2', 'tight3'];
   const minH = app.style.minHeight; app.style.minHeight = '0px';
   r.classList.remove(...steps);
@@ -125,8 +125,9 @@ function fitHeight(settle){
       const top = most();
       if (tryAdd(top)){ add = search(floor, top); break; }
       if (fitTight.min < steps.length){ r.classList.add(steps[fitTight.min++]); if (tryAdd(floor)) break; continue; }
-      // still too tall at its most compact: zoomed out by just enough (the largest zoom at which it fits, to 1%)
-      let lo = 50, hi = Math.round(ZK * 100);       // (as hundredths: lo fits, hi doesn't)
+      // still too tall at its most compact: scaled down by just enough (the largest scale at which it fits, to 1%), but
+      // never below 70% (smaller than that it can't be played anyway: it scrolls instead)
+      let lo = 70, hi = Math.round(fitTight.zNow * 100);   // (as hundredths: lo fits, hi doesn't)
       zoom(lo / 100);
       if (!tryAdd(most())){ add = most(); break; }  // (it can't get smaller than this)
       while (hi - lo > 1){ const mid = (lo + hi) >> 1; zoom(mid / 100); if (tryAdd(most())) lo = mid; else hi = mid; }
@@ -136,10 +137,10 @@ function fitHeight(settle){
     tryAdd(add);
   }
   app.style.minHeight = minH;
-  Object.assign(fitTight, { sig, add, z: ZK });
-  return was !== r.style.getPropertyValue('--chrome-add') + r.className + ZK;   // (the sizes changed)
+  Object.assign(fitTight, { sig, add, z: fitTight.zNow });
+  return was !== r.style.getPropertyValue('--chrome-add') + r.className + fitTight.zNow;   // (the sizes changed)
 }
-const fitTight = { key:'', min:0, sig:'', add:0, z:1 };
+const fitTight = { key:'', min:0, sig:'', add:0, z:1, zNow:1 };
 // a CSS length as the page works it out, in px
 let fitProbeEl = null;
 function fitProbe(len){
@@ -362,7 +363,7 @@ function labelSpot(x1, x2, avoid, text, W){
 function handBox(el, hand){
   let x = 0, y = 0, n = el;
   while (n && n !== hand){ x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
-  if (n !== hand){ const b = el.getBoundingClientRect(), h = hand.getBoundingClientRect(); return { left:(b.left - h.left) / ZK, top:(b.top - h.top) / ZK, width:b.width / ZK, height:b.height / ZK }; }
+  if (n !== hand){ const k = ZK * fitTight.zNow, b = el.getBoundingClientRect(), h = hand.getBoundingClientRect(); return { left:(b.left - h.left) / k, top:(b.top - h.top) / k, width:b.width / k, height:b.height / k }; }
   return { left:x, top:y, width:el.offsetWidth, height:el.offsetHeight };
 }
 function drawComboLinks(){
@@ -397,7 +398,7 @@ function drawComboLinks(){
   hand.style.paddingBottom = room(perRow[nRows - 1].length) + 'px';
   rowOf = rowsOf();
 
-  const hr = hand.getBoundingClientRect();
+  const HW = hand.clientWidth;                     // (its width in the layout: the game may be zoomed or scaled)
   let paths = '', labels = '';
   perRow.forEach((ks, r) => {
     if (!ks.length) return;
@@ -419,13 +420,12 @@ function drawComboLinks(){
       paths += `<path d="M${x1} ${y}H${x2}" style="stroke:${col}"/>${cont}${lead}` +
         xs.map(x => `<path d="M${x} ${base - 2}V${y}" style="stroke:${col}"/><circle cx="${x}" cy="${base - 2}" r="2.2" style="fill:${col}"/>`).join('');
       const text = `${it.cb.label} ×${fmt(it.cb.factor)}`;
-      if (lastRow) labels += `<span class="lk" style="left:${labelSpot(x1, x2, allXs.slice(j + 1).flat(), text, hr.width / ZK)}px;top:${y}px;--lc:${col}">${text}</span>`;
+      if (lastRow) labels += `<span class="lk" style="left:${labelSpot(x1, x2, allXs.slice(j + 1).flat(), text, HW)}px;top:${y}px;--lc:${col}">${text}</span>`;
     });
   });
   const H = hand.scrollHeight;
   const wrap = document.createElement('div');
   wrap.className = 'links'; wrap.setAttribute('aria-hidden', 'true');
-  const HW = hr.width / ZK;
   wrap.innerHTML = `<svg width="${HW}" height="${H}" viewBox="0 0 ${HW} ${H}">${paths}</svg>${labels}`;
   hand.appendChild(wrap);
 }

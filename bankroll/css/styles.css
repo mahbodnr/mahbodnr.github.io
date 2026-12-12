@@ -58,11 +58,14 @@ html.in-telegram body{bottom:auto}
 /* big screens (fitScreen in fx.js): the game and everything floating over it are zoomed by --z; the viewport sizes
    the layout reads are divided by it, so the layout works as if on a ~1300×840 screen */
 html.zoomed{ --vh: calc(100vh / var(--z)); --uw: calc(9.5vw / var(--z)) }
-/* a phone too short for the game even at its most compact (fitHeight in fx.js): the game is zoomed out evenly by just
-   enough (--z under 1), laid out as if on a screen that much bigger; the notch and Telegram's buttons keep their size */
-html.fitzoom{ --vh: calc(var(--vh0) / var(--z)); --uw: calc(16vw / var(--z)); --safe-y: calc((var(--sat) + var(--sab)) / var(--z)) }
-html.fitzoom .app, html.fitzoom #modalRoot, html.fitzoom .toast, html.fitzoom .float, html.fitzoom .coach, html.fitzoom .ghost, html.fitzoom .pfly{ zoom: var(--z) }
-html.fitzoom .app{padding-top:max(8px, calc(var(--sat) / var(--z)))}
+/* a phone too short for the game even at its most compact (fitHeight in fx.js): the game is scaled down evenly by just
+   enough (--fz), laid out as if on a screen that much bigger; the notch and Telegram's buttons keep their size. A
+   transform (not zoom): it doesn't change the layout, and every browser reports its size on screen the same way */
+html.fitzoom{ --vh: calc(var(--vh0) / var(--fz)); --uw: calc(16vw / var(--fz)); --safe-y: calc((var(--sat) + var(--sab)) / var(--fz)) }
+html.fitzoom .app{width:calc(100% / var(--fz));max-width:none;margin:0;min-height:calc(100% / var(--fz));transform:scale(var(--fz));transform-origin:0 0;
+  padding-top:max(8px, calc(var(--sat) / var(--fz)))}
+html.fitzoom .dock{position:relative}
+html.fitzoom body{overflow-y:hidden}        /* (it fits: the room its unscaled layout would scroll to is empty) */
 html.zoomed .app, html.zoomed #modalRoot, html.zoomed .toast, html.zoomed .float, html.zoomed .coach, html.zoomed .ghost, html.zoomed .pfly{ zoom: var(--z) }
 
 /* ================= page ================= */
@@ -1502,7 +1505,7 @@ html.tight1 .playbar .pb-txt small{display:none}
 html.tight1 .playbar .pb-ico{width:22px;height:22px;font-size:12px}
 html.tight1 .playbar .pb-btn{padding:4px 10px}
 html.tight1 .dock{padding-top:8px;gap:5px}
-html.fitzoom .dock{padding-bottom:calc(10px + var(--sab) / var(--z))}
+html.fitzoom .dock{padding-bottom:calc(10px + var(--sab) / var(--fz))}
 html.tight1 .dock-in{gap:5px}
 html.tight1 .dock .btn{min-height:40px;padding-top:5px;padding-bottom:5px}
 html.tight1 .dock .btn.big{min-height:46px}
