@@ -103,7 +103,8 @@ function fitHeight(settle){
     return over() <= 0; };
   const zoom = z => { fitTight.zNow = z; r.style.setProperty('--fz', String(z)); r.classList.toggle('fitzoom', z < 1); };
 
-  const key = `${innerWidth}x${vh}|${fitProbe('var(--safe-y, 0px)')}|${S && S.runId || ''}|${!!document.querySelector('.playbar')}`;
+  const pad = getComputedStyle(app).paddingTop + '/' + (document.getElementById('dock') ? getComputedStyle(document.getElementById('dock')).paddingBottom : '');   // (the safe areas, as laid out)
+  const key = `${innerWidth}x${vh}|${pad}|${S && S.runId || ''}|${!!document.querySelector('.playbar')}`;
   if (key !== fitTight.key){ fitTight.key = key; fitTight.min = 0; fitTight.sig = ''; }
   const sig = S ? [S.phase, S.hand.map(c => c.id).join(), S.faceDown.join(), S.pending && S.pending.id, (S.powerups || []).length, S.discard.length, ui.modal || ''].join('|') : '';
   // re-fitted by itself (settle: the game's height changed, the ResizeObserver below), the same game never gets bigger
@@ -113,10 +114,12 @@ function fitHeight(settle){
   const was = r.style.getPropertyValue('--chrome-add') + r.className + fitTight.zNow;
   const steps = ['tight1', 'tight2', 'tight3'];
   const minH = app.style.minHeight; app.style.minHeight = '0px';
+  r.classList.add('fitting');
   r.classList.remove(...steps);
   steps.slice(0, fitTight.min).forEach(c => r.classList.add(c));
-  // the most that can be taken: everything at its smallest (the last step lets the cards get smaller still)
-  const most = () => Math.max(floor, Math.ceil(fitProbe('calc(var(--vh) - var(--chrome) - var(--safe-y))')) + 1);
+  // the most that can be taken: the whole height (the cards stop at their smallest size long before; nothing read
+  // from CSS lengths here: on one phone a probe for them read 0 for everything, and the cards were never made smaller)
+  const most = () => Math.max(floor, vh);
   // the smallest shrink that fits (lo doesn't fit, hi does)
   const search = (lo, hi) => { while (hi - lo > 1){ const mid = (lo + hi) >> 1; if (tryAdd(mid)) hi = mid; else lo = mid; } return hi; };
   zoom(same ? fitTight.z : 1);
@@ -138,6 +141,7 @@ function fitHeight(settle){
     tryAdd(add);
   }
   app.style.minHeight = minH;
+  void app.offsetHeight; r.classList.remove('fitting');   // (laid out at the final sizes first: nothing to animate from)
   Object.assign(fitTight, { sig, add, z: fitTight.zNow });
   if (fitTight.zNow < 1 || over() > 0) fitReport(vh, over());
   return was !== r.style.getPropertyValue('--chrome-add') + r.className + fitTight.zNow;   // (the sizes changed)
@@ -150,17 +154,18 @@ function fitReport(vh, o){
   const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app, r = document.documentElement, app = document.querySelector('.app');
   const n = v => Math.round(v * 10) / 10, cs = getComputedStyle(r);
   const vv = window.visualViewport;
-  reportError(`layout: scaled to ${fitTight.zNow}, over ${o}px`, 'fitHeight', JSON.stringify({ vh, over:o, z:fitTight.zNow, add:r.style.getPropertyValue('--chrome-add'), cls:r.className,
+  reportError(`layout v3: scaled to ${fitTight.zNow}, over ${o}px`, 'fitHeight', JSON.stringify({ vh, over:o, z:fitTight.zNow, add:r.style.getPropertyValue('--chrome-add'), cls:r.className,
     inner:[innerWidth, innerHeight], vv:vv ? [n(vv.width), n(vv.height), n(vv.offsetTop)] : null, html:[r.clientWidth, r.clientHeight], body:[document.body.clientHeight, document.body.scrollHeight],
     app:app && [n(app.getBoundingClientRect().top), n(app.getBoundingClientRect().height), app.offsetHeight], screen:[screen.width, screen.height], dpr:devicePixelRatio,
     tg:tg ? [tg.viewportHeight, tg.viewportStableHeight, tg.isFullscreen, tg.platform, tg.version, cs.getPropertyValue('--tg-viewport-stable-height')] : null,
-    css:[fitProbe('var(--vh)'), fitProbe('var(--sat)'), fitProbe('var(--sab)'), fitProbe('var(--u)'), fitProbe('var(--chrome)')].map(n),
+    css:[fitProbe('var(--vh)'), fitProbe('var(--sat)'), fitProbe('var(--sab)'), fitProbe('var(--u)'), fitProbe('var(--chrome)'), fitProbe('100px')].map(n),
+    probe:fitProbeEl ? [fitProbeEl.isConnected, getComputedStyle(fitProbeEl).display, getComputedStyle(fitProbeEl).width, fitProbeEl.parentNode && fitProbeEl.parentNode.nodeName] : null,
     parts:app ? [...app.querySelectorAll(':scope > *, .side > *')].map(e => (e.id || String(e.className).split(' ')[0]) + ':' + Math.round(e.getBoundingClientRect().height)).join(' ') : '' }));
 }
 // a CSS length as the page works it out, in px
 let fitProbeEl = null;
 function fitProbe(len){
-  if (!fitProbeEl){ fitProbeEl = document.createElement('div'); fitProbeEl.style.cssText = 'position:absolute;visibility:hidden;height:0;pointer-events:none'; document.body.appendChild(fitProbeEl); }
+  if (!fitProbeEl || !fitProbeEl.isConnected){ fitProbeEl = document.createElement('div'); fitProbeEl.style.cssText = 'position:absolute;visibility:hidden;height:0;pointer-events:none;transition:none !important'; document.body.appendChild(fitProbeEl); }
   fitProbeEl.style.width = len;
   return fitProbeEl.getBoundingClientRect().width;
 }

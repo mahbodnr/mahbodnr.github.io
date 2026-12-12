@@ -941,7 +941,9 @@ html.light .ro-mult{text-shadow:none}
 
 /* animation speed (Settings) */
 html.speed-off *, html.speed-off *::before, html.speed-off *::after{animation:none !important;transition:none !important}
-html.speed-fast *, html.speed-fast *::before, html.speed-fast *::after{animation-duration:.22s !important;transition-duration:.1s !important}
+/* (animations only: a transition duration set on everything gave every property of every element a transition, the
+   card sizes too, so the game was measured mid-change while being fitted to the screen and came out the wrong size) */
+html.speed-fast *, html.speed-fast *::before, html.speed-fast *::after{animation-duration:.22s !important}
 /* Fast speeds up motion (deals, flights, flips, tosses, dialogs) but not highlights: a Joker's pulse, glows, flashes
    and warnings keep their normal pace, so they can still be seen */
 html.speed-fast .jpulse{animation-duration:.8s !important}
@@ -1560,3 +1562,7 @@ html.tight3 .ro-mult{font-size:25px}
 .emo-more .emoji-in:focus{outline:2px solid var(--brass-hi);outline-offset:1px}
 .emo-more-btns{display:flex;gap:8px;width:100%}
 .emo-more-btns .btn{flex:1;min-height:40px}
+
+/* while the game is being fitted to the screen (fitHeight in fx.js), nothing changes size gradually: it's measured as it
+   will be shown */
+html.fitting *, html.fitting *::before, html.fitting *::after{transition:none !important}
