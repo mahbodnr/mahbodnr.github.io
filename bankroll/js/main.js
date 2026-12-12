@@ -46,8 +46,9 @@ function start(data){
 }
 /* ---------- a smooth start ----------
    The table stays invisible (css: html:not(.ready)) until what would make it jump is in: the fonts, the account's own
-   state (its card packs, a run from another device) and the pictures of the cards on screen. Then it fades in. Usually
-   that's a moment; a small spinner shows only if it takes longer, and after 1.8 seconds the game shows regardless. */
+   state (its card packs, a run from another device), the pictures of the cards on screen, Telegram's full screen, and
+   the game fitted to the screen and staying put. Then it fades in. Until then a loading screen (the logo and a spinner);
+   after about 4 seconds the game shows regardless. */
 function cardPictures(root){
   const urls = new Set();
   root.querySelectorAll('img').forEach(im => { if (im.src) urls.add(im.src); });
@@ -66,6 +67,15 @@ async function revealWhenReady(){
     packLateSwap();                                        // (still loading: it changes as soon as it's in, if untouched)
     render();                                              // (the account's packs or run may have changed the table)
     await wait(cardPictures(document.getElementById('app')), Math.max(150, 2800 - (Date.now() - t0)));
+    // inside Telegram: its full screen and safe areas set (each changes the room the game has)
+    if (typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.settled){
+      await wait(BankrollTG.settled, Math.max(150, 3400 - (Date.now() - t0)));
+      render();                                            // (drawn once more for the room it has now)
+    }
+    // …and the game fitted to the screen and staying put: no size change for a moment (a late font, a bar that came
+    // in): what's shown first is what stays
+    if (typeof fitTight !== 'undefined')
+      while (Date.now() - t0 < 4000 && performance.now() - fitTight.changedAt < 200) await new Promise(r => setTimeout(r, 50));
   } catch(e){}
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('ready')));
 }

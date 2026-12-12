@@ -1467,15 +1467,18 @@ html.light .streak{color:#8a5a12;background:linear-gradient(180deg,rgba(242,176,
 
 /* a smooth start (js/main.js: revealWhenReady): the game hidden until it's ready, then faded in; a small spinner only if
    that takes a moment; and shown after 4 seconds whatever happens */
-html:not(.ready) .app, html:not(.ready) #modalRoot, html:not(.ready) #coach{opacity:0;animation:bootShow 0s linear 4s forwards}
+html:not(.ready) .app, html:not(.ready) #modalRoot, html:not(.ready) #coach{opacity:0;animation:bootShow 0s linear 5s forwards}
 html.ready .app, html.ready #modalRoot, html.ready #coach{animation:bootIn .28s ease-out}
 @keyframes bootShow{to{opacity:1}}
 @keyframes bootIn{from{opacity:0}to{opacity:1}}
-html:not(.ready) body::after{content:"";position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;
-  border:2px solid rgba(245,217,140,.14);border-top-color:rgba(245,217,140,.6);opacity:0;pointer-events:none;
-  animation:bootSpin .9s linear infinite, bootLoader .3s ease .6s forwards, bootLoaderOut 0s linear 4s forwards}
+/* the loading screen: the logo, the name and a spinner, from the first moment */
+html:not(.ready) body::before{content:"Bankroll";position:fixed;left:0;right:0;top:calc(50% - 70px);padding-top:84px;text-align:center;pointer-events:none;
+  background:url(../img/icon.svg) center top / 72px 72px no-repeat;font:400 28px/1.2 var(--f-display);letter-spacing:.02em;color:var(--brass-hi);
+  text-shadow:0 2px 0 rgba(0,0,0,.35);animation:bootLoaderOut 0s linear 5s forwards;z-index:1}
+html:not(.ready) body::after{content:"";position:fixed;left:50%;top:calc(50% + 74px);width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;
+  border:2px solid rgba(245,217,140,.14);border-top-color:rgba(245,217,140,.6);pointer-events:none;
+  animation:bootSpin .9s linear infinite, bootLoaderOut 0s linear 5s forwards}
 @keyframes bootSpin{to{transform:rotate(360deg)}}
-@keyframes bootLoader{to{opacity:1}}
 @keyframes bootLoaderOut{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){html.ready .app, html.ready #modalRoot{animation:none}}
 

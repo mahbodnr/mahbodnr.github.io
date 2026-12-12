@@ -87,7 +87,8 @@ window.addEventListener('resize', fitScreen);
 // (fitTight.calls / tries / ms: how much fitting costs, for the tests)
 function fitHeight(settle){
   const t0 = performance.now(); fitTight.calls++;
-  try { return fitHeightNow(settle); } finally { fitTight.ms += performance.now() - t0; }
+  let changed = false;
+  try { return (changed = fitHeightNow(settle)); } finally { fitTight.ms += performance.now() - t0; if (changed) fitTight.changedAt = performance.now(); }
 }
 function fitHeightNow(settle){
   const r = document.documentElement;
@@ -196,7 +197,7 @@ function fitHeightNow(settle){
   if (fitTight.zNow < 1 || over() > 0) fitReport(vh, over());
   return was !== r.style.getPropertyValue('--chrome-add') + r.className + fitTight.zNow;   // (the sizes changed)
 }
-const fitTight = { key:'', min:0, sig:'', add:0, z:1, zNow:1, tries:0, calls:0, ms:0 };
+const fitTight = { key:'', min:0, sig:'', add:0, z:1, zNow:1, tries:0, calls:0, ms:0, changedAt:0 };
 // the last fit, kept on this device: opened again, the game starts from it (a good first guess, and the compact steps
 // it had in this run on this screen) instead of working it all out again
 const FIT_KEY = 'bankroll-fit';
