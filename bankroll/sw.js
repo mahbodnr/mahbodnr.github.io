@@ -23,7 +23,9 @@ self.addEventListener('fetch', e => {
   }
   e.respondWith((async () => {
     try {
-      const res = await fetch(req);
+      // the page itself is always checked with the server (not taken from the browser's cache): it names the versions
+      // of the scripts and stylesheet to load
+      const res = await fetch(req.mode === 'navigate' ? new Request(req, { cache: 'no-cache' }) : req);
       if (res && (res.ok || res.type === 'opaque')){ const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); }
       return res;
     } catch (err) {

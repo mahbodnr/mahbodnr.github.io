@@ -88,9 +88,10 @@ function fitHeight(settle){
   const r = document.documentElement;
   if (r.classList.contains('zoomed')) return false;   // (big screens are zoomed to fit instead: fitScreen)
   const app = document.querySelector('.app'); if (!app) return false;
-  const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app;
-  const stable = tg && tg.viewportStableHeight;
-  const vh = Math.round(stable ? Math.min(stable, innerHeight || stable) : innerHeight);
+  // the room there is: the page's own visible box (the body: it's what scrolls when the game is too tall), as laid out,
+  // not a number reported for the screen (Telegram's viewport height could differ from it, and it all went to the
+  // smallest sizes)
+  const vh = Math.round(document.body.clientHeight || innerHeight);
   // the game's own height (its stretchy table not stretched to fill the screen), where it ends in the layout, not on
   // screen: scrolled (or bouncing, on iPhones) it shows higher up
   const over = () => { const b = document.body;
@@ -138,9 +139,24 @@ function fitHeight(settle){
   }
   app.style.minHeight = minH;
   Object.assign(fitTight, { sig, add, z: fitTight.zNow });
+  if (fitTight.zNow < 1 || over() > 0) fitReport(vh, over());
   return was !== r.style.getPropertyValue('--chrome-add') + r.className + fitTight.zNow;   // (the sizes changed)
 }
 const fitTight = { key:'', min:0, sig:'', add:0, z:1, zNow:1 };
+// the game had to be scaled down (or still doesn't fit): the sizes involved go to the error log once a visit, so a
+// layout that goes wrong on a player's phone can be seen (reportError, leaderboard.js)
+function fitReport(vh, o){
+  if (fitReport.sent || typeof reportError !== 'function') return; fitReport.sent = true;
+  const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app, r = document.documentElement, app = document.querySelector('.app');
+  const n = v => Math.round(v * 10) / 10, cs = getComputedStyle(r);
+  const vv = window.visualViewport;
+  reportError(`layout: scaled to ${fitTight.zNow}, over ${o}px`, 'fitHeight', JSON.stringify({ vh, over:o, z:fitTight.zNow, add:r.style.getPropertyValue('--chrome-add'), cls:r.className,
+    inner:[innerWidth, innerHeight], vv:vv ? [n(vv.width), n(vv.height), n(vv.offsetTop)] : null, html:[r.clientWidth, r.clientHeight], body:[document.body.clientHeight, document.body.scrollHeight],
+    app:app && [n(app.getBoundingClientRect().top), n(app.getBoundingClientRect().height), app.offsetHeight], screen:[screen.width, screen.height], dpr:devicePixelRatio,
+    tg:tg ? [tg.viewportHeight, tg.viewportStableHeight, tg.isFullscreen, tg.platform, tg.version, cs.getPropertyValue('--tg-viewport-stable-height')] : null,
+    css:[fitProbe('var(--vh)'), fitProbe('var(--sat)'), fitProbe('var(--sab)'), fitProbe('var(--u)'), fitProbe('var(--chrome)')].map(n),
+    parts:app ? [...app.querySelectorAll(':scope > *, .side > *')].map(e => (e.id || String(e.className).split(' ')[0]) + ':' + Math.round(e.getBoundingClientRect().height)).join(' ') : '' }));
+}
 // a CSS length as the page works it out, in px
 let fitProbeEl = null;
 function fitProbe(len){
