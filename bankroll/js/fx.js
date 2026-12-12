@@ -84,7 +84,12 @@ window.addEventListener('resize', fitScreen);
    It can't jump back and forth: re-fitted by itself while the game stays the same (the same hand, the same move), the
    size only ever goes down, and a compact step, once needed, stays for the run on this screen (a hand with combo links needs a little more
    room than one without, and the bars changed size with every hand). The room comes back with the next move. */
+// (fitTight.calls / tries / ms: how much fitting costs, for the tests)
 function fitHeight(settle){
+  const t0 = performance.now(); fitTight.calls++;
+  try { return fitHeightNow(settle); } finally { fitTight.ms += performance.now() - t0; }
+}
+function fitHeightNow(settle){
   const r = document.documentElement;
   if (r.classList.contains('zoomed')) return false;   // (big screens are zoomed to fit instead: fitScreen)
   const app = document.querySelector('.app'); if (!app) return false;
@@ -97,15 +102,24 @@ function fitHeight(settle){
   const over = () => { const b = document.body;
     return Math.ceil(b.getBoundingClientRect().top + b.clientTop + app.offsetTop + app.getBoundingClientRect().height - vh); };
   const hand = typeof S !== 'undefined' && S && document.getElementById('hand');
-  const tryAdd = add => { if (add) r.style.setProperty('--chrome-add', add + 'px'); else r.style.removeProperty('--chrome-add');
-    // the combo links make room under the hand: drawn again when that room would change at this size (rows, spacing)
-    if (hand && linkLayout() !== linkLayoutDrawn) drawComboLinks();
-    return over() <= 0; };
+  // a size to try: set (the combo links make room under the hand: drawn again when that room would change at this size)
+  const setAdd = add => { if (add) r.style.setProperty('--chrome-add', add + 'px'); else r.style.removeProperty('--chrome-add');
+    if (hand && linkLayout() !== linkLayoutDrawn) drawComboLinks(); };
+  // …and measured: each try lays the whole game out, the slow part, so a size is never measured twice in one fit
+  const seen = new Map();
+  const overAt = add => { const k = fitTight.zNow + '|' + r.className + '|' + add;
+    if (!seen.has(k)){ fitTight.tries++; setAdd(add); seen.set(k, over()); }
+    return seen.get(k); };
+  const tryAdd = add => overAt(add) <= 0;
   const zoom = z => { fitTight.zNow = z; r.style.setProperty('--fz', String(z)); r.classList.toggle('fitzoom', z < 1); };
 
   const pad = getComputedStyle(app).paddingTop + '/' + (document.getElementById('dock') ? getComputedStyle(document.getElementById('dock')).paddingBottom : '');   // (the safe areas, as laid out)
   const key = `${innerWidth}x${vh}|${pad}|${S && S.runId || ''}|${!!document.querySelector('.playbar')}`;
-  if (key !== fitTight.key){ fitTight.key = key; fitTight.min = 0; fitTight.sig = ''; }
+  if (key !== fitTight.key){
+    fitTight.key = key; fitTight.min = 0; fitTight.sig = '';
+    // opened again on the same screen in the same run: the compact steps it had (they stay for the run on this screen)
+    const kept = fitKept(); if (kept && kept.key === key) fitTight.min = Math.min(3, kept.min | 0);
+  }
   const sig = S ? [S.phase, S.hand.map(c => c.id).join(), S.faceDown.join(), S.pending && S.pending.id, (S.powerups || []).length, S.discard.length, ui.modal || ''].join('|') : '';
   // re-fitted by itself (settle: the game's height changed, the ResizeObserver below), the same game never gets bigger
   // than it was: whatever made it taller can't then flip it back and forth (a fresh draw is sized afresh)
@@ -120,33 +134,75 @@ function fitHeight(settle){
   // the most that can be taken: the whole height (the cards stop at their smallest size long before; nothing read
   // from CSS lengths here: on one phone a probe for them read 0 for everything, and the cards were never made smaller)
   const most = () => Math.max(floor, vh);
-  // the smallest shrink that fits (lo doesn't fit, hi does)
-  const search = (lo, hi) => { while (hi - lo > 1){ const mid = (lo + hi) >> 1; if (tryAdd(mid)) hi = mid; else lo = mid; } return hi; };
-  zoom(same ? fitTight.z : 1);
-  let add = floor;
-  if (!tryAdd(floor)){
-    for (;;){
-      const top = most();
-      if (tryAdd(top)){ add = search(floor, top); break; }
-      if (fitTight.min < steps.length){ r.classList.add(steps[fitTight.min++]); if (tryAdd(floor)) break; continue; }
-      // still too tall at its most compact: scaled down by just enough (the largest scale at which it fits, to 1%), but
-      // never below 70% (smaller than that it can't be played anyway: it scrolls instead)
-      let lo = 70, hi = Math.round(fitTight.zNow * 100);   // (as hundredths: lo fits, hi doesn't)
-      zoom(lo / 100);
-      if (!tryAdd(most())){ add = most(); break; }  // (it can't get smaller than this)
-      while (hi - lo > 1){ const mid = (lo + hi) >> 1; zoom(mid / 100); if (tryAdd(most())) lo = mid; else hi = mid; }
-      zoom(lo / 100);
-      add = search(floor, most()); break;
+  // The searches below look for an exact edge: the smallest shrink that fits, the largest scale that fits. Each try lays
+  // the whole game out (the slow part), so instead of halving the range a dozen times they aim: how far over (or under)
+  // the game came out says where the edge is (a pixel of shrink takes about a pixel off; a scale takes off its share),
+  // so a try usually lands on it or right next to it, and the next checks the neighbour. Whatever is left at the end is
+  // halved, so the answer is exactly what halving the whole range would find.
+  // edge(lo, hi, x, measure): lo doesn't pass, hi passes (a value past hi never fails, below lo never passes);
+  // measure(x) → [passes, where the edge probably is]; x: the first try
+  const edge = (lo, hi, x, measure) => {
+    for (let i = 0; i < 6 && hi - lo > 1; i++){
+      x = Math.min(hi - 1, Math.max(lo + 1, Math.round(x)));
+      const [ok, next] = measure(x);
+      if (ok) hi = x; else lo = x;
+      x = next;
     }
-    tryAdd(add);
+    while (hi - lo > 1){ const mid = (lo + hi) >> 1; if (measure(mid)[0]) hi = mid; else lo = mid; }
+    return hi;
+  };
+  // the shrink: a pixel of it takes about a pixel off (less where the cards are already at their smallest: then the
+  // steps get bigger, so a flat stretch doesn't hold it back)
+  const addEdge = (lo, hi, x) => { let gain = 1, lastO = null;
+    return edge(lo, hi, x, a => { const o = overAt(a);
+      if (o > 0){ gain = lastO !== null && o >= lastO ? gain * 2 : 1; lastO = o; } else { gain = 1; lastO = null; }
+      return [o <= 0, a + o * gain]; }); };
+  const guess = fitTight.last || fitKept() || { add:0, z:1 };
+  // the smallest shrink that fits at this scale and these compact steps, or null if nothing does
+  const solveAdd = topFirst => {
+    const top = most(), g = Math.min(top, Math.max(floor, Math.round(guess.add || 0)));
+    // (after a compact step that wasn't enough, or last time it had to be scaled down: whether anything fits at all
+    // is the first question)
+    if ((topFirst || (guess.z < 1 && fitTight.zNow === 1)) && !tryAdd(top)) return null;
+    const o = overAt(g);
+    if (o <= 0) return addEdge(floor - 1, g, g + o);
+    if (g >= top || !tryAdd(top)) return null;      // (not even at its smallest: a compact step next)
+    return addEdge(g, top, g + o);
+  };
+  zoom(same ? fitTight.z : 1);
+  let add = solveAdd();
+  while (add === null && fitTight.min < steps.length){ r.classList.add(steps[fitTight.min++]); add = solveAdd(fitTight.min < steps.length); }
+  if (add === null){
+    // still too tall at its most compact: scaled down by just enough (the largest scale at which it fits, to 1%), but
+    // never below 70% (smaller than that it can't be played anyway: it scrolls instead)
+    const hi = Math.round(fitTight.zNow * 100);     // (as hundredths: hi doesn't fit)
+    const overZ = k => { zoom(k / 100); return overAt(most()); };
+    const vhz = vh;
+    // (the edge between the scales that don't fit and those that do, in hundredths, counted downwards: the largest
+    // scale that fits; a scale takes off its share of the height, and it starts from the last one)
+    const k = -edge(-hi, -69, -Math.round((guess.z || 1) * 100), nk => { const o = overZ(-nk);
+      return [o <= 0, -Math.floor(-nk * vhz / (vhz + o))]; });
+    if (k < 70){ zoom(0.7); add = most(); }        // (not even at 70%: it can't get smaller than this)
+    else {
+      zoom(k / 100);
+      add = solveAdd(); if (add === null) add = most();
+    }
   }
+  setAdd(add);                                      // (the answer, as the last size tried may have been another)
   app.style.minHeight = minH;
   void app.offsetHeight; r.classList.remove('fitting');   // (laid out at the final sizes first: nothing to animate from)
-  Object.assign(fitTight, { sig, add, z: fitTight.zNow });
+  Object.assign(fitTight, { sig, add, z: fitTight.zNow, last: { add, z: fitTight.zNow } });
+  fitKeep({ key, min: fitTight.min, add, z: fitTight.zNow });
   if (fitTight.zNow < 1 || over() > 0) fitReport(vh, over());
   return was !== r.style.getPropertyValue('--chrome-add') + r.className + fitTight.zNow;   // (the sizes changed)
 }
-const fitTight = { key:'', min:0, sig:'', add:0, z:1, zNow:1 };
+const fitTight = { key:'', min:0, sig:'', add:0, z:1, zNow:1, tries:0, calls:0, ms:0 };
+// the last fit, kept on this device: opened again, the game starts from it (a good first guess, and the compact steps
+// it had in this run on this screen) instead of working it all out again
+const FIT_KEY = 'bankroll-fit';
+function fitKept(){ if (fitKept.v === undefined) fitKept.v = load(FIT_KEY); return fitKept.v; }
+function fitKeep(v){ const o = fitKept(); if (o && o.key === v.key && o.min === v.min && o.add === v.add && o.z === v.z) return;
+  fitKept.v = v; try { store(FIT_KEY, v); } catch(e){} }
 // the game had to be scaled down (or still doesn't fit): the sizes involved go to the error log once a visit, so a
 // layout that goes wrong on a player's phone can be seen (reportError, leaderboard.js)
 function fitReport(vh, o){
