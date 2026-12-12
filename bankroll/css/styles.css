@@ -36,7 +36,8 @@
   --uw: 16vw;
   --chrome: 468px;
   --umax: 92px;
-  --u: clamp(36px, min(var(--uw), calc((var(--vh) - var(--chrome) - var(--chrome-add, 0px) - var(--safe-y)) / 3.08)), var(--umax));
+  --umin: 36px;
+  --u: clamp(var(--umin), min(var(--uw), calc((var(--vh) - var(--chrome) - var(--chrome-add, 0px) - var(--safe-y)) / 3.08)), var(--umax));
   --cw: var(--u); --cwh: var(--u);
   /* the center card takes any height to spare, between 1.16 and 1.35 hand cards */
   --cwb: clamp(calc(var(--u) * 1.16), calc((var(--vh) - var(--chrome) - var(--chrome-add, 0px) - var(--safe-y)) / 1.42 - var(--u)), calc(var(--u) * 1.35));
@@ -1503,6 +1504,16 @@ html.tight2 .dock .row{flex-wrap:nowrap}
 html.tight2 .dock .row > .btn{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px;gap:6px}
 html.tight2 .dock .btn .bl small{white-space:normal;line-height:1.15}
 html.tight2 .dock .btn kbd{display:none}
+/* …and last (a big hand with many combos on a small phone): the table's labels go, everything sits closer, the cards can
+   get a little smaller and the combo labels stack tighter (linkStep in fx.js) */
+html.tight3{--umin:30px}
+html.tight3 .app{gap:4px}
+html.tight3 .felt{gap:3px;padding-top:6px;padding-bottom:4px}
+html.tight3 .zone .lbl{display:none}
+html.tight3 .stack.deck{margin-bottom:3px}
+html.tight3 .handhead{min-height:22px}
+html.tight3 .links .lk{font-size:9.5px;line-height:1.15;padding:1px 7px}
+html.tight3 .ro-mult{font-size:25px}
 
 /* The player's emoji: after the name on the boards; on the player's own row a button (the emoji, or a smiley-plus), and
    the picker it opens above the board, with a More box for any emoji */

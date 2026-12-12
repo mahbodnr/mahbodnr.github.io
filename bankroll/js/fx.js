@@ -111,11 +111,13 @@ function fitHeight(){
   const key = `${innerWidth}x${vh}|${fitProbe('var(--safe-y, 0px)')}|${S && S.runId || ''}|${!!document.querySelector('.playbar')}`;
   if (key !== fitTight.key){ fitTight.key = key; fitTight.min = 0; }
   const was = r.style.getPropertyValue('--chrome-add') + r.className;
-  const steps = ['tight1', 'tight2'];
+  const steps = ['tight1', 'tight2', 'tight3'];
+  // (the combo labels sit closer in the last step: drawn again before measuring, so what's measured is what's shown)
+  const relink = () => { if (S && linkStep() !== linkStepDrawn) drawComboLinks(); };
   r.classList.remove(...steps);
   steps.slice(0, fitTight.min).forEach(c => r.classList.add(c));
-  shrink();
-  for (const step of steps.slice(fitTight.min)){ if (over() <= 0) break; r.classList.add(step); shrink(); fitTight.min++; }
+  relink(); shrink();
+  for (const step of steps.slice(fitTight.min)){ if (over() <= 0) break; r.classList.add(step); relink(); shrink(); fitTight.min++; }
   return was !== r.style.getPropertyValue('--chrome-add') + r.className;      // (the sizes changed)
 }
 const fitTight = { key:'', min:0 };
@@ -314,6 +316,9 @@ function shakeApp(){
 // a combo split across rows is drawn on every row it touches, and labelled on its last one.
 const LINK_COLORS = { pair:'#f5d98c', straight:'#6fd3c1', flush:'#ff9aa2' };
 const LINK_STEP = 17;
+// the gap between stacked combo labels: closer on a phone too short for the game (html.tight3, fitHeight)
+const linkStep = () => (document.documentElement.classList.contains('tight3') ? 14 : LINK_STEP);
+let linkStepDrawn = LINK_STEP;
 // Where a bracket's label goes: on its line, as near its middle as it can be without covering the lines of brackets
 // further out (which pass through this one's row). avoid: those lines' x positions; W: the width available.
 function labelSpot(x1, x2, avoid, text, W){
@@ -359,7 +364,8 @@ function drawComboLinks(){
   // wide combos (more cards) nearest the cards, short ones further out: a wide bracket has room to set its label between
   // the lines passing through it, and nothing passes through the outermost one
   perRow.forEach(ks => ks.sort((a, b) => items[b].els.length - items[a].els.length));
-  const room = n => (n ? n * LINK_STEP + 12 : 0);
+  const step = linkStepDrawn = linkStep();
+  const room = n => (n ? n * step + 12 : 0);
   // make room under the upper rows, then measure again (the layout moved)
   const upper = Math.max(0, ...perRow.slice(0, -1).map(a => room(a.length)));
   if (upper) hand.style.rowGap = `calc(var(--hg) + ${upper}px)`;
@@ -380,7 +386,7 @@ function drawComboLinks(){
     ks.forEach((k, j) => {
       const it = items[k], col = LINK_COLORS[it.cb.kind] || '#f5d98c';
       const xs = allXs[j];
-      const x1 = Math.min(...xs), x2 = Math.max(...xs), y = base + 6 + j * LINK_STEP;
+      const x1 = Math.min(...xs), x2 = Math.max(...xs), y = base + 6 + j * step;
       const lastRow = Math.max(...it.els.map(rowOf)) === r;
       // a combo that continues on another row gets an open end pointing that way
       const cont = !lastRow ? `<path d="M${x2} ${y}h7" style="stroke:${col};stroke-dasharray:2 3"/>` : '';
