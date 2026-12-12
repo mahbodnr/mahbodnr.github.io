@@ -28,7 +28,7 @@
      --u is the hand's card width: the smaller of a width-based size and the height left once everything else
      (the chrome) is laid out, divided by the card rows' height per unit width (center card + hand ≈ 3.08 u).
      The chrome is measured for the tallest case (a hand with power-ups), so cards never change size mid-run. */
-  --vh: 100vh;
+  --vh0: 100vh; --vh: var(--vh0);
   /* the space the screen's edges take (notch, home bar); inside Telegram, what Telegram says (its own buttons too) */
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
@@ -45,11 +45,11 @@
   --hg: clamp(5px, 1.5vw, 10px);
   --gutter: 16px;
 }
-@supports (height: 100svh){ :root{ --vh: 100svh } }
+@supports (height: 100svh){ :root{ --vh0: 100svh } }
 /* inside Telegram (js/telegram.js): the height Telegram shows the game in (on iPhone the page is taller than that), and
    the room its header or, in full screen, its floating Close / ⋯ buttons take; Telegram's script keeps these up to date */
 html.in-telegram{
-  --vh: var(--tg-viewport-stable-height, 100svh);
+  --vh0: var(--tg-viewport-stable-height, 100svh);
   --sat: max(env(safe-area-inset-top, 0px), calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)));
   --sab: max(env(safe-area-inset-bottom, 0px), calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)));
 }
@@ -58,6 +58,11 @@ html.in-telegram body{bottom:auto}
 /* big screens (fitScreen in fx.js): the game and everything floating over it are zoomed by --z; the viewport sizes
    the layout reads are divided by it, so the layout works as if on a ~1300×840 screen */
 html.zoomed{ --vh: calc(100vh / var(--z)); --uw: calc(9.5vw / var(--z)) }
+/* a phone too short for the game even at its most compact (fitHeight in fx.js): the game is zoomed out evenly by just
+   enough (--z under 1), laid out as if on a screen that much bigger; the notch and Telegram's buttons keep their size */
+html.fitzoom{ --vh: calc(var(--vh0) / var(--z)); --uw: calc(16vw / var(--z)); --safe-y: calc((var(--sat) + var(--sab)) / var(--z)) }
+html.fitzoom .app, html.fitzoom #modalRoot, html.fitzoom .toast, html.fitzoom .float, html.fitzoom .coach, html.fitzoom .ghost, html.fitzoom .pfly{ zoom: var(--z) }
+html.fitzoom .app{padding-top:max(8px, calc(var(--sat) / var(--z)))}
 html.zoomed .app, html.zoomed #modalRoot, html.zoomed .toast, html.zoomed .float, html.zoomed .coach, html.zoomed .ghost, html.zoomed .pfly{ zoom: var(--z) }
 
 /* ================= page ================= */
@@ -1497,6 +1502,7 @@ html.tight1 .playbar .pb-txt small{display:none}
 html.tight1 .playbar .pb-ico{width:22px;height:22px;font-size:12px}
 html.tight1 .playbar .pb-btn{padding:4px 10px}
 html.tight1 .dock{padding-top:8px;gap:5px}
+html.fitzoom .dock{padding-bottom:calc(10px + var(--sab) / var(--z))}
 html.tight1 .dock-in{gap:5px}
 html.tight1 .dock .btn{min-height:40px;padding-top:5px;padding-bottom:5px}
 html.tight1 .dock .btn.big{min-height:46px}

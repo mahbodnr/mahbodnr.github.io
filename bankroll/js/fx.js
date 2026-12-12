@@ -68,59 +68,78 @@ function fitScreen(){
   const z = w >= 1080 && h > 720 ? Math.max(1, Math.min(w / FIT_W, h / FIT_H, 3)) : 1;
   ZK = Math.floor(z * 100) / 100;
   const r = document.documentElement;
-  r.classList.toggle('zoomed', ZK > 1);
+  r.classList.toggle('zoomed', ZK > 1); r.classList.remove('fitzoom');     // (fitHeight zooms out again if it must)
   r.style.setProperty('--z', String(ZK));
 }
 fitScreen();
 window.addEventListener('resize', fitScreen);
 
 /* Every screen the game isn't zoomed on (phones, tablets, small windows, Reddit's views): the cards are sized from the
-   room the rest of the game takes (--chrome in styles.css, an estimate). If the page still comes out taller than what's
-   on screen (a small phone, a second row of combo labels, Telegram's own bars), the cards shrink by the difference
-   (--chrome-add), so there's never anything to scroll to. It's worked out from no shrink at all on every draw (in one
-   go, before the screen is painted), so the cards come back to full size as soon as the room does: the table stretches
-   to fill the screen, so room it doesn't need would otherwise just sit there, empty. */
-function fitHeight(){
+   room the rest of the game takes (--chrome in styles.css, an estimate). If the game comes out taller than the screen
+   (a small phone, a big hand with many combo links, the daily bar, Telegram's own bars), the cards shrink (--chrome-add
+   takes room from them) by just enough. How much is found by trying sizes (a binary search: a smaller size is never
+   taller), each laid out for real with its combo links, so it doesn't depend on estimates or on what was shown before:
+   the same game on the same screen always gets the same size. Still too tall at the smallest cards: the rest of the
+   game gets more compact, a step at a time (tight1-3).
+   It can't jump back and forth: re-fitted by itself while the game stays the same (the same hand, the same move), the
+   size only ever goes down, and a compact step, once needed, stays for the run on this screen (a hand with combo links needs a little more
+   room than one without, and the bars changed size with every hand). The room comes back with the next move. */
+function fitHeight(settle){
   const r = document.documentElement;
-  if (ZK > 1) return;                               // (big screens are zoomed to fit instead: fitScreen)
-  const app = document.querySelector('.app'); if (!app) return;
+  if (r.classList.contains('zoomed')) return false;   // (big screens are zoomed to fit instead: fitScreen)
+  const app = document.querySelector('.app'); if (!app) return false;
   const tg = typeof BankrollTG !== 'undefined' && BankrollTG && BankrollTG.app;
-  const vh = Math.round((tg && tg.viewportStableHeight) || innerHeight);
-  // where the game ends in the layout, not on screen: scrolled (or bouncing, on iPhones) it shows higher up, and
-  // measured from there it would look like it fit: full-size cards, taller again, scrolled back… it jumped about
+  const stable = tg && tg.viewportStableHeight;
+  const vh = Math.round(stable ? Math.min(stable, innerHeight || stable) : innerHeight);
+  // the game's own height (its stretchy table not stretched to fill the screen), where it ends in the layout, not on
+  // screen: scrolled (or bouncing, on iPhones) it shows higher up
   const over = () => { const b = document.body;
-    return Math.ceil(b.getBoundingClientRect().top + b.clientTop + app.offsetTop + app.getBoundingClientRect().height - vh); };
-  const shrink = () => {
-    let fitAdd = 0; r.style.removeProperty('--chrome-add');
-    for (let i = 0; i < 4; i++){
-      // the game's laid-out height (cards flying in while they're dealt don't count: transforms don't change it)
-      const o = over();                                                   // (its own box, to the fraction of a pixel)
-      if (o <= 0 || fitAdd >= 400) break;
-      // the card size is the smaller of a width limit and a height limit: bring the height limit down to just under the
-      // size the cards are now, less what's over (the table is about 3.08 card widths tall), so they really do shrink
-      const u = fitProbe('var(--u)'), byHeight = fitProbe('calc((var(--vh) - var(--chrome) - var(--chrome-add, 0px) - var(--safe-y)) / 3.08)');
-      const want = u - o / 3.08 - 0.5;
-      fitAdd += Math.max(o, Math.ceil(3.08 * (byHeight - want)));
-      r.style.setProperty('--chrome-add', Math.min(400, fitAdd) + 'px');
-    }
-  };
-  // still too tall at the smallest cards (a short screen with the challenge bar, a third button…): the rest of the game
-  // gets more compact, a step at a time, so it never runs off the screen (it would jump about as it tried to fit)
-  // once a compact step was needed it stays for the run on this screen (its size, safe areas and challenge row): a hand with combo links needs a little
-  // more room than one without, and the daily row and dock changed size back and forth with every new hand
+    return Math.ceil(b.getBoundingClientRect().top + b.clientTop + app.offsetTop * ZK + app.getBoundingClientRect().height - vh); };
+  const hand = typeof S !== 'undefined' && S && document.getElementById('hand');
+  const tryAdd = add => { if (add) r.style.setProperty('--chrome-add', add + 'px'); else r.style.removeProperty('--chrome-add');
+    // the combo links make room under the hand: drawn again when that room would change at this size (rows, spacing)
+    if (hand && linkLayout() !== linkLayoutDrawn) drawComboLinks();
+    return over() <= 0; };
+  const zoom = z => { ZK = z; r.style.setProperty('--z', String(z)); r.classList.toggle('fitzoom', z < 1); };
+
   const key = `${innerWidth}x${vh}|${fitProbe('var(--safe-y, 0px)')}|${S && S.runId || ''}|${!!document.querySelector('.playbar')}`;
-  if (key !== fitTight.key){ fitTight.key = key; fitTight.min = 0; }
-  const was = r.style.getPropertyValue('--chrome-add') + r.className;
+  if (key !== fitTight.key){ fitTight.key = key; fitTight.min = 0; fitTight.sig = ''; }
+  const sig = S ? [S.phase, S.hand.map(c => c.id).join(), S.faceDown.join(), S.pending && S.pending.id, (S.powerups || []).length, S.discard.length, ui.modal || ''].join('|') : '';
+  // re-fitted by itself (settle: the game's height changed, the ResizeObserver below), the same game never gets bigger
+  // than it was: whatever made it taller can't then flip it back and forth (a fresh draw is sized afresh)
+  const same = settle && sig && sig === fitTight.sig;
+  const floor = same ? fitTight.add : 0;
+  const was = r.style.getPropertyValue('--chrome-add') + r.className + ZK;
   const steps = ['tight1', 'tight2', 'tight3'];
-  // (the combo labels sit closer in the last step: drawn again before measuring, so what's measured is what's shown)
-  const relink = () => { if (S && linkStep() !== linkStepDrawn) drawComboLinks(); };
+  const minH = app.style.minHeight; app.style.minHeight = '0px';
   r.classList.remove(...steps);
   steps.slice(0, fitTight.min).forEach(c => r.classList.add(c));
-  relink(); shrink();
-  for (const step of steps.slice(fitTight.min)){ if (over() <= 0) break; r.classList.add(step); relink(); shrink(); fitTight.min++; }
-  return was !== r.style.getPropertyValue('--chrome-add') + r.className;      // (the sizes changed)
+  // the most that can be taken: everything at its smallest (the last step lets the cards get smaller still)
+  const most = () => Math.max(floor, Math.ceil(fitProbe('calc(var(--vh) - var(--chrome) - var(--safe-y))')) + 1);
+  // the smallest shrink that fits (lo doesn't fit, hi does)
+  const search = (lo, hi) => { while (hi - lo > 1){ const mid = (lo + hi) >> 1; if (tryAdd(mid)) hi = mid; else lo = mid; } return hi; };
+  zoom(same ? fitTight.z : 1);
+  let add = floor;
+  if (!tryAdd(floor)){
+    for (;;){
+      const top = most();
+      if (tryAdd(top)){ add = search(floor, top); break; }
+      if (fitTight.min < steps.length){ r.classList.add(steps[fitTight.min++]); if (tryAdd(floor)) break; continue; }
+      // still too tall at its most compact: zoomed out by just enough (the largest zoom at which it fits, to 1%)
+      let lo = 50, hi = Math.round(ZK * 100);       // (as hundredths: lo fits, hi doesn't)
+      zoom(lo / 100);
+      if (!tryAdd(most())){ add = most(); break; }  // (it can't get smaller than this)
+      while (hi - lo > 1){ const mid = (lo + hi) >> 1; zoom(mid / 100); if (tryAdd(most())) lo = mid; else hi = mid; }
+      zoom(lo / 100);
+      add = search(floor, most()); break;
+    }
+    tryAdd(add);
+  }
+  app.style.minHeight = minH;
+  Object.assign(fitTight, { sig, add, z: ZK });
+  return was !== r.style.getPropertyValue('--chrome-add') + r.className + ZK;   // (the sizes changed)
 }
-const fitTight = { key:'', min:0 };
+const fitTight = { key:'', min:0, sig:'', add:0, z:1 };
 // a CSS length as the page works it out, in px
 let fitProbeEl = null;
 function fitProbe(len){
@@ -132,7 +151,7 @@ window.addEventListener('resize', () => { if (typeof S !== 'undefined' && S) fit
 // …and whenever the game's content changes height by itself (a bar that appears once something has loaded, fonts)
 if (typeof ResizeObserver === 'function'){
   let fitQueued = false;
-  const fitSoon = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; if (typeof S !== 'undefined' && S && fitHeight()) drawComboLinks(); }); };
+  const fitSoon = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; if (typeof S !== 'undefined' && S && fitHeight(true)) drawComboLinks(); }); };
   const watchApp = () => { const app = document.querySelector('.app'); if (app) new ResizeObserver(fitSoon).observe(app); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchApp); else watchApp();
 }
@@ -318,7 +337,12 @@ const LINK_COLORS = { pair:'#f5d98c', straight:'#6fd3c1', flush:'#ff9aa2' };
 const LINK_STEP = 17;
 // the gap between stacked combo labels: closer on a phone too short for the game (html.tight3, fitHeight)
 const linkStep = () => (document.documentElement.classList.contains('tight3') ? 14 : LINK_STEP);
-let linkStepDrawn = LINK_STEP;
+let linkStepDrawn = LINK_STEP, linkLayoutDrawn = '';
+// what the room the links take depends on: their spacing and which row each card of the hand is in
+const linkLayout = () => { const hand = $('hand'); if (!hand) return '';
+  let row = 0, prev = null;
+  return linkStep() + ':' + [...hand.children].filter(el => el.matches('.card, .emptyslot'))
+    .map(el => { const t = el.offsetTop; if (prev !== null && t - prev > 8) row++; prev = t; return row; }).join(); };
 // Where a bracket's label goes: on its line, as near its middle as it can be without covering the lines of brackets
 // further out (which pass through this one's row). avoid: those lines' x positions; W: the width available.
 function labelSpot(x1, x2, avoid, text, W){
@@ -349,6 +373,7 @@ function drawComboLinks(){
   const items = ev.combos.map(cb => ({ cb, els: cb.ids.map(id => hand.querySelector(`[data-cid="${id}"]`)).filter(Boolean) }))
     .filter(x => x.els.length > 1 || x.cb.kind !== 'pair');
   hand.style.rowGap = ''; hand.style.paddingBottom = '';
+  linkLayoutDrawn = linkLayout();
   if (!items.length) return;
 
   // group the hand's cards into rows by their vertical position
